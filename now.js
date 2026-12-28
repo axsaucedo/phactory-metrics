@@ -205,7 +205,7 @@ const foot = 40;
 async function open(kind, back, quiet) {
   const mine = ++turn, W = stage.width, H = stage.height, picture = data + "/pictures/" + Date.now() + ".png"; back = Math.max(0, back);
   const before = rep?.picture ? { kind: rep.kind, back: rep.back } : {};
-  if (!quiet) { rep = { ...(rep ?? {}), kind, back, busy: true, wrong: "" }; under = null; draw(); }
+  if (!quiet) { rep = { ...(rep ?? {}), kind, back, busy: true, wrong: "", slow: false }; under = null; draw(); setTimeout(() => { if (mine == turn && rep?.busy) { rep.slow = true; draw(); } }, 4000); }
   try {
     const got = JSON.parse(await run({ limit: 180000 }, "python3", here + "/report.py", kind, String(back), "--png", picture, W + "x" + (H - foot)));
     if (mine == turn && rep) { rep = { kind, back, picture, areas: got.areas, W, H }; under = null; }
@@ -214,7 +214,8 @@ async function open(kind, back, quiet) {
 }
 function drawReport(W, H) {
   if (rep.picture && rep.W == W && rep.H == H) out.push(image({ src: rep.picture, x: 0, y: 0, width: W, height: H - foot, alpha: rep.busy ? 0.35 : 1 }));
-  if (rep.busy) say("Reading the " + rep.kind + (rep.picture ? "" : ". The very first time it reads the last 37 days, up to a minute."), W / 2, H / 2 - f, { align: "center", fill: INK, fontSize: rep.picture ? f * 1.3 : f });
+  if (rep.busy) say("Reading the " + rep.kind, 24, H / 2 - f * 2, { align: "center", width: W - 48, fill: INK, fontSize: f * 1.3 });
+  if (rep.busy && rep.slow) say("The first time it reads the last 37 days, which can take a minute", 24, H / 2, { align: "center", width: W - 48 });
   if (rep.wrong) say(rep.wrong, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 });
   else keys([...REPORTS, ["← →", "earlier, later"], ["Backspace", "now"], ...ends()]);
   if (!under || rep.busy) return;
