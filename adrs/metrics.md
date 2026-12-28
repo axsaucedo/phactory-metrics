@@ -42,6 +42,12 @@ It runs alone in any pane, and the Floor opens it as one of its screens: it lend
 
 It reads git and ph's log once a minute. There is no server and no database: Grafana would need both, and by itself it knows no git and no waiting. The gauge and the screen are drawn with the 2D engine, and the reports by a charts library of their own.
 
+## 5. The pace as a strip above the Floor
+
+The Floor shows the pace over the day at its very top. `now strip` writes it as plain pixels and a file with the points and their words, and the Floor draws the box of the pointer itself, since starting a program for each move is too slow. It draws at once from the numbers that are there. If they are older than five minutes it counts and draws again. Once a minute would keep about 8% of a core busy all day, and every five minutes takes under 2%.
+
+**Not taken:** two panes. They need two programs that stay, and a window that is high enough for both.
+
 ## How it is verified
 
 - **Made-up hours with known commits and sessions** give the right word and the right cause, one for each row of both tables, for a rest and for a changed target.
