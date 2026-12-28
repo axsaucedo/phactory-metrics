@@ -148,7 +148,8 @@ function draw() {
   show();
 }
 
-const take = s => { try { d = JSON.parse(s); } catch { return; } draw(); };
+const FORM = 2;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
+const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { d = n; draw(); } };
 async function count() {
   try { await run({ limit: 55000 }, "python3", here + "/count.py"); wrong = ""; } catch (e) { wrong = "Counting failed: " + String(e.message ?? e).trim().split("\n").pop(); }
   draw();
