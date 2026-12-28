@@ -46,6 +46,34 @@ def git(where, *args):
     return r.stdout if r.returncode == 0 else None
 
 
+def refs(r):
+    """What changes with every commit, branch or fetch: a ref is swapped in whole, so its folder has a new time."""
+    out = []
+    for p in (f"{r}/.git/HEAD", f"{r}/.git/packed-refs", *(at for at, _, _ in os.walk(f"{r}/.git/refs"))):
+        try:
+            out.append(os.stat(p).st_mtime_ns)
+        except OSError:
+            out.append(0)
+    return out
+
+
+LOGS = {}
+
+
+def log(r, since, *how):
+    """git log from a moment on, and maybe some hours before it. What it said is kept until the refs change, since to start git for each repository is what a count costs."""
+    if not LOGS:
+        LOGS.update(read(DATA + "/logs.json") or {"": 0})
+    key, now = "\n".join([r, *how]), refs(r)
+    kept = LOGS.get(key)
+    if kept and kept[0] == now and 0 <= since - kept[1] < DAY:
+        return kept[2]
+    out = git(r, "log", *how, f"--since=@{since}")
+    if out is not None:
+        LOGS[key] = [now, since, out]
+    return out
+
+
 def save(path, what):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(f"{path}.{os.getpid()}", "w") as f:
@@ -87,15 +115,27 @@ def owner():
     return mine + lines("me")  # further ones, as the one that GitHub gives out
 
 
+def addresses(r):
+    """The addresses of one repository, looked up again when its settings change."""
+    try:
+        now = os.stat(r + "/.git/config").st_mtime_ns
+    except OSError:
+        return []
+    kept = LOGS.get(r)
+    if not kept or kept[0] != now:
+        kept = LOGS[r] = [now, (git(r, "config", "--get-all", "user.email") or "").split()]
+    return kept[1]
+
+
 def commits(now, since, hour, days=8):
     """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
     seen, unread, places, mine, titles = {}, [], repositories(now, days), owner(), {}
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
-        out = git(r, "log", "--all", f"--since=@{since - DAY}", "--format=%at%x1f%ae%x1f%s")
+        out = log(r, since - DAY, "--all", "--format=%at%x1f%ae%x1f%s")
         if out is None:
             unread.append(os.path.basename(r))
             continue
-        own = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}
+        own = {*mine, *addresses(r)}
         copy = is_copy(r)
         for line in filter(None, out.split("\n")):
             at, who, title = line.split("\x1f", 2)
@@ -116,11 +156,11 @@ def landed(now, since, places, mine):
     """What came to the main branch, as [second, project, title], the newest first. Papers and chores are left out."""
     out = {}
     for r in places:
-        own = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}
-        log = next((o for o in (git(r, "log", b, "--first-parent", f"--since=@{since}", f"--until=@{now}", "--format=%ct%x1f%ae%x1f%s") for b in ("main", "master")) if o is not None), "")
-        for line in filter(None, log.split("\n")):
+        own = {*mine, *addresses(r)}
+        said = next((o for o in (log(r, since, b, "--first-parent", "--format=%ct%x1f%ae%x1f%s") for b in ("main", "master")) if o is not None), "")
+        for line in filter(None, said.split("\n")):
             at, who, title = line.split("\x1f", 2)
-            if who in own and not re.match(r"(docs|chore|test|style|ci|build|refactor)[(:!]", title):
+            if who in own and since <= int(at) <= now and not re.match(r"(docs|chore|test|style|ci|build|refactor)[(:!]", title):
                 name = os.path.basename(r)
                 out.setdefault(title, [int(at), SHOWN.get(name, name), re.sub(r"^(Merge[^:]*|feat(\(\S+\))?!?|fix(\(\S+\))?!?): ", "", title)])
     return sorted(out.values(), reverse=True)
@@ -132,14 +172,14 @@ def to_main(a, b, places):
     Each repository is read once and its history walked here, since asking git about each merge takes minutes."""
     out, mine = {}, owner()
     for r in filter(os.path.isdir, places):
-        log = next((o for o in (git(r, "log", m, f"--since=@{a - 14 * DAY}", "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
+        said = next((o for o in (log(r, a - 14 * DAY, m, "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
         all_, tip = {}, None
-        for line in filter(None, log.split("\n")):
+        for line in filter(None, said.split("\n")):
             h, parents, made, at, who, title = line.split("\x1f", 5)
             all_[h], tip = (parents.split(), int(made), int(at), who, title), tip or h
         if not any(len(x[0]) > 1 and a <= x[2] < b for x in all_.values()):
             continue
-        own, line = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}, []
+        own, line = {*mine, *addresses(r)}, []
         while tip in all_:
             line.append(tip)
             tip = (all_[tip][0] or [None])[0]
@@ -355,6 +395,9 @@ def look(moments, live=False):
         save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
         for d in back if not unread else []:
             save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
+    if live:
+        there = {*(read(DATA + "/repositories.json") or {}).get("active", [])}
+        save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k.split("\n")[0] in there})
     return out
 
 
