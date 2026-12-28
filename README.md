@@ -57,7 +57,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 ## How it is checked
 
-`make test` runs all of it in about a minute and a half, with made-up repositories, sessions and days:
+`make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
 - `checks/now.py`: 51 checks of the words, the causes, the target, hours of rest and earlier hours.
 - `checks/report.py`: 25 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
