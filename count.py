@@ -68,7 +68,7 @@ def log(r, since, *how):
     kept = LOGS.get(key)
     if kept and kept[0] == now and 0 <= since - kept[1] < DAY:
         return kept[2]
-    out = git(r, "log", *how, f"--since=@{since}")
+    out = git(r, "log", "--no-show-signature", *how, f"--since=@{since}")  # to check one would start a program that the repository names
     if out is not None:
         LOGS[key] = [now, since, out]
     return out

@@ -237,6 +237,18 @@ os.remove(BOX + "/work/broken/.git/HEAD")
 d = count()
 check("one repository that cannot be read is named", (d["last"], d["unread"]), (5, ["broken"]))
 
+# What a repository holds decides nothing but its own numbers
+world(5, turns=busy(1))
+one = BOX + "/work/one"
+raw = lambda *a, say=b"": subprocess.run(["git", "-C", one, *a], input=say, capture_output=True, check=True).stdout.decode().strip()
+who = f"Me <{ME}> {NOW - 60} +0000"
+with open(BOX + "/says", "w") as f:
+    f.write(f"#!/bin/sh\ntouch '{BOX}/started'\nexit 1\n")
+os.chmod(BOX + "/says", 0o755)
+raw("config", "log.showSignature", "true"), raw("config", "gpg.program", BOX + "/says")
+raw("update-ref", "refs/heads/signed", raw("hash-object", "-t", "commit", "-w", "--stdin", say=f"tree {raw('rev-parse', 'main^{tree}')}\nauthor {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n made up\n -----END PGP SIGNATURE-----\n\nfeat: signed\n".encode()))
+check("a signed commit counts, and no program of its repository starts", (count()["last"], os.path.exists(BOX + "/started")), (6, False))
+
 # Live: ph's own word, and the days that are kept
 now = int(time.time())
 world(0)
