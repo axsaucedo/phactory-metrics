@@ -15,6 +15,7 @@ DATA = os.environ.get("METRICS_DATA", HERE + "/data")
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 SHOWN = {"agentic-multiplexer": "ph"}
 HOUR, DAY = 3600, 86400
+FORM = 2  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def git(where, *args):
@@ -177,7 +178,7 @@ def look(now, live):
     today, target = midnight(now), s["target"] / 24
     yesterday = midnight(today - HOUR)
     back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not os.path.exists(day_file(d))]
-    out = {"at": now, "target_day": s["target"], "target_hour": round(target), "usual": s["usual"], "unread": []}
+    out = {"form": FORM, "at": now, "target_day": s["target"], "target_hour": round(target), "usual": s["usual"], "unread": []}
     clock = lambda t: time.strftime("%H:%M", time.localtime(t))
 
     try:
