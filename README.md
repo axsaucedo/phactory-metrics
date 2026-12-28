@@ -2,7 +2,7 @@
 
 A screen in the terminal that says how your coding agents do **now**: are the last 60 minutes on target, are they faster than the hour before, and what holds them up. It counts commits from git, and the sessions at work from the log of [phactory](https://github.com/axsaucedo/phactory), a terminal multiplexer for agents.
 
-![The screen with made-up numbers: the gauge, a new target, who waits, three hours back, and the reports for a day, a week and a month](docs/film.webp)
+![The screen with made-up numbers: the gauge, a new target, who waits, three hours back, the numbers at the pointer, and the reports for a day, a week and a month](docs/film.webp)
 
 ## What you need
 
@@ -34,12 +34,12 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 |---|---|
 | `t` | sets the commits a day, and hours of rest |
 | left, right, Home | an hour back, an hour on, and now |
-| Enter | who waits for you, and Enter again goes there |
-| `d` `w` `m` | the report for a day, a week, a month. Left and right go to earlier and later ones, Escape goes back |
+| Enter | what holds you up and who waits for you, and Enter again goes there |
+| `1` `2` `3` `4` | now, and the reports for a day, a week and a month. In a report left and right go to earlier and later ones |
 | Backspace | one step back |
 | `q` | ends it |
 
-The pointer on a bar of a report shows its numbers. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, or as letters into a file.
+The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, or as letters into a file.
 
 In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The Floor finds it in a folder beside its own.
 
@@ -62,11 +62,11 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 52 checks of the words, the causes, the target, hours of rest and earlier hours.
+- `checks/now.py`: 54 checks of the words, the causes, the target, hours of rest and earlier hours.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/keys.py`: 25 checks. It plays the keys in a phactory of its own, and needs `ph`.
+- `checks/keys.py`: 26 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
-`make look` makes pictures in six sizes, for the eye. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
+`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 
 ## License
 

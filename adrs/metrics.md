@@ -13,7 +13,7 @@ The first screen answers one question: are we on target in this hour, and what h
 | **Behind** | less |
 | **Stopped** | no commit in 60 minutes |
 
-The arrows show the same screen for an earlier hour. `d`, `w` and `m` open the report for a day, a week or a month.
+The pace over the day has the most room, since it shows where the hour stands. The gauge is narrow, and what holds it up is one line. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
 
 **Not taken:** a page of many numbers without an order. It shows everything and says nothing.
 
@@ -38,7 +38,7 @@ Commits followed the number of sessions at work closely when it was measured. So
 
 ## 4. A program of its own, and a screen of the Phactory Floor
 
-It runs alone in any pane, and the Floor opens it as one of its screens: it lends its pane to `now floor`, and has it back when that ends. Backspace goes one step back, and from the first screen to the Floor. What `d`, `w` and `m` do stands at the foot, since `w` and `m` are the work and the map on the Floor. However many screens are open, there is one count a minute. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
+It runs alone in any pane, and the Floor opens it as one of its screens: it lends its pane to `now floor`, and has it back when that ends. Backspace goes one step back, and from the first screen to the Floor. The views have numbers and stand at the head, since the letters lead to the other screens of the Floor. It has no foot there: the row of keys that all those screens share comes from the engine. However many screens are open, there is one count a minute. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
 
 It reads git and ph's log once a minute. There is no server and no database: Grafana would need both, and by itself it knows no git and no waiting. The gauge and the screen are drawn with the 2D engine, and the reports by a charts library of their own.
 
@@ -49,3 +49,4 @@ It reads git and ph's log once a minute. There is no server and no database: Gra
 - **An earlier hour** is the same as a count for that very second.
 - **A source that cannot be read** is named, and the word is then "Unknown", never "Stopped".
 - **The keys** are played for real, in a ph of its own.
+- **Each key and each move of the pointer** changes something within 100 ms, also when the work behind it takes long.
