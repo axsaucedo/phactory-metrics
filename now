@@ -1,6 +1,11 @@
 #!/bin/sh
-# How the factory does now, in this terminal. q ends it.
+# How your coding agents do now, in this terminal. q ends it.
+#   now                  live
+#   now docs/demo.json   made-up numbers, to look at it
 here=$(cd "$(dirname "$0")" && pwd)
-engine=${E2D:-$HOME/code/engine-2d/tmp/target/release/e2d}
-[ -x "$engine" ] || { echo "The 2D engine is not built: $engine" >&2; exit 1; }
-exec "$engine" "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
+# The 2D engine: from E2D, or on the PATH, or built in a folder beside this one.
+for engine in "$E2D" "$(command -v e2d)" "$here"/../phantom-engine/tmp/target/release/e2d "$here"/../engine-2d/tmp/target/release/e2d; do
+  [ -x "$engine" ] && exec "$engine" "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
+done
+echo "The 2D engine e2d is not here. README.md says how to get it." >&2
+exit 1

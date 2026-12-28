@@ -1,11 +1,6 @@
 tmp/
+private/
 .github/worktrees/
 __pycache__/
-# What was counted on this Mac. It has the names of private projects.
-data/now.json
-data/me
-data/repositories.json
-data/days/
-data/targets.json
-data/today.json
-data/pictures/
+# What was counted on this Mac, and what is set for it. It has the names of private projects.
+data/

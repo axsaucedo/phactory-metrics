@@ -117,7 +117,7 @@ d = count()
 check("a copy counts once, a stranger and a trial not at all", (d["last"], d["projects"]), (5, [["one", 5, 0]]))
 with open(BOX + "/data/me", "w") as f:
     f.write(OTHER + "\n")
-check("a further address of you counts", count()["last"], 8)
+check("a further address of yours counts", count()["last"], 8)
 
 # What fills the room
 world(2, yesterday=3, turns=busy(2, 1800))

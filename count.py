@@ -11,11 +11,23 @@ Of sessions it reads only times, states and names, never what was said.
 import bisect, collections, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ.get("METRICS_WORK", os.path.expanduser("~/Programming"))
-PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 DATA = os.environ.get("METRICS_DATA", HERE + "/data")
+
+
+def lines(name):
+    """What stands in a file of data/ that only this Mac has, line by line."""
+    try:
+        with open(f"{DATA}/{name}") as f:
+            return [l.strip() for l in f if l.strip()]
+    except OSError:
+        return []
+
+
+# The folder with your repositories: from METRICS_WORK, or the first line of data/work, or the folder that this one stands in.
+WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), os.path.dirname(HERE)))
+SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it is shown by
+PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
-SHOWN = {"agentic-multiplexer": "ph"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
 FORM = 3  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
@@ -63,16 +75,13 @@ def repositories(now, days=8):
 
 
 def owner():
-    """The addresses that commit for you."""
+    """The addresses that you commit with."""
     mine = (git(HERE, "config", "--global", "--get-all", "user.email") or "").split()
-    if os.path.exists(DATA + "/me"):  # further ones, as the one that GitHub gives out
-        with open(DATA + "/me") as f:
-            mine += f.read().split()
-    return mine
+    return mine + lines("me")  # further ones, as the one that GitHub gives out
 
 
 def commits(now, since, hour, days=8):
-    """Each commit of you once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
+    """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
     seen, unread, places, mine = {}, [], repositories(now, days), owner()
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
         out = git(r, "log", "--all", f"--since=@{since - DAY}", "--format=%at%x1f%ae%x1f%s")

@@ -1,0 +1,21 @@
+# What each number means
+
+| Number | How it is counted |
+|---|---|
+| **Commits** | On all branches of all repositories in your folder, by the time they were made. Each once, also if it stands in several copies: the same second and title is the same commit. Merges count |
+| **The word** | The last 60 minutes against a 24th of the day's target: On target, Nearly from 80%, Behind, Stopped without a commit. In your hours of rest it is Resting, and the other hours need more |
+| **Faster, slower** | Against the 60 minutes before, and the same 60 of yesterday. Under 15% it is "about the same" |
+| **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count |
+| **Needed** | The target of an hour divided by what one session usually makes |
+| **Landed** | What came to `main` or `master`: merges, features and fixes, without papers, tests and chores |
+| **Fixes** | Commits whose title begins with `fix` |
+| **Somebody worked** | Minutes of the clock with at least one session at work |
+| **From a commit to main** | From the time of the commit to the merge that brought it there on the same day. The middle value |
+| **A question waited** | From a question or a request for a permission to its answer, whoever gave it. The middle value |
+| **Hours of a project** | The hours of its coordinator and of all sessions that it opened. Where nobody is found, the hours are "without a project" |
+
+**Not counted is not zero.** What cannot be read is named, and the word is then "Unknown". A day on which commits came and ph saw hardly a session is a gap in the line of the sessions.
+
+**A count of commits says how much moves, not whether it is good.** That is why fixes and the way to main stand beside it.
+
+Each finished day is kept in `data/days`, since history is rewritten and a log does not live for ever.
