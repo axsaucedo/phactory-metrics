@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Looks at the strip for the top of the Floor: its size, its points against its own pixels, when it counts, and what it says when it cannot.
+
+  checks/strip.py    in tmp/strip, with the made-up numbers of docs/demo.py
+"""
+import json, os, shlex, shutil, subprocess, sys, threading, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BOX = ROOT + "/tmp/strip"
+failed = 0
+
+
+def check(what, got, want=True):
+    global failed
+    failed += got != want
+    print(("ok    " if got == want else "WRONG ") + what + ("" if got == want else f": {got!r} and not {want!r}"))
+
+
+subprocess.run([ROOT + "/docs/demo.py"], check=True)
+shutil.rmtree(BOX, ignore_errors=True)
+os.makedirs(BOX + "/data")
+with open(ROOT + "/tmp/demo/env") as f:
+    demo = dict(shlex.split(l)[1].split("=", 1) for l in f)
+env = {**os.environ, **demo, "METRICS_DATA": BOX + "/data"}
+
+
+def strip(*args, out="a", **more):
+    return subprocess.run([ROOT + "/now", "strip", *map(str, args), f"{BOX}/{out}"], env={**env, **more}, capture_output=True, text=True)
+
+
+def read(out="a"):
+    with open(f"{BOX}/{out}.rgba", "rb") as f, open(f"{BOX}/{out}.json") as g:
+        return f.read(), json.load(g)
+
+
+r = strip(608, 231)
+check("without numbers it counts first, and says nothing", (r.returncode, r.stdout, r.stderr), (0, "", ""))
+with open(BOX + "/data/now.json") as f:
+    now = json.load(f)
+for w, h in ((608, 231), (1040, 231), (608, 66), (1040, 66), (997, 217), (300, 120)):
+    r = strip(w, h)
+    px, d = read()
+    at = lambda x, y: px[(int(y) * w + int(x)) * 4:][:4]
+    check(f"{w} by {h}: its size, and a clear ground", (r.returncode, len(px), [at(x, y)[3] for x, y in ((0, 0), (w - 1, 0), (w - 1, h - 1))]), (0, w * h * 4, [0, 0, 0]))
+    xs = [p["x"] for p in d["points"]]
+    inside = all(d["left"] <= p["x"] <= d["right"] and d["top"] <= p["y"] <= d["bottom"] for p in d["points"])
+    check("  the points go from left to right and stay inside", (xs == sorted(xs), inside, len(xs) > 95), (True, True, True))
+    # The curve itself is under each point that is over: purple, or the white of the last one.
+    done = [p for p in d["points"] if p["words"][1].startswith("commits")]
+    off = [p for p in done if not any(at(p["x"], y)[3] > 120 and at(p["x"], y)[2] > 150 for y in range(max(0, int(p["y"]) - 2), min(h, int(p["y"]) + 3)))]
+    check("  and each lies on the curve that is drawn", len(off), 0)
+last = [p for p in d["points"] if p["words"][1].startswith("commits")][-1]
+check("the last point and the number say what was counted", (last["words"][1], d["number"]["words"][1], d["at"], d["old"]), (f"commits: {now['last']}", f"commits: {now['last']}", now["at"], False))
+
+# When it counts. The clock of the made-up numbers stands still, so the numbers are made older.
+def older(by):
+    with open(BOX + "/data/now.json", "w") as f:
+        json.dump({**now, "at": now["at"] - by}, f)
+
+
+older(280)
+strip(608, 231)
+check("numbers of 280 seconds are taken as they are", read()[1]["at"], now["at"] - 280)
+older(300)
+seen, going = [], True
+
+
+def watch():
+    while going:
+        try:
+            seen.append((os.stat(BOX + "/data/now.json").st_ino, read("one")[1]["at"]))
+        except (OSError, ValueError) as e:
+            seen.append((0, repr(e))) if isinstance(e, ValueError) else None
+        time.sleep(0.002)
+
+
+t = threading.Thread(target=watch)
+t.start()
+two = [threading.Thread(target=strip, args=(608, 231), kwargs={"out": o}) for o in ("one", "other")]
+[x.start() for x in two], [x.join() for x in two]
+going = False
+t.join()
+check("older ones are drawn at once, and then counted anew", sorted({a for _, a in seen}), [now["at"] - 300, now["at"]])
+check("two at once count only once", len({i for i, _ in seen}), 2)
+check("both have the new ones", (read("one")[1]["at"], read("other")[1]["at"]), (now["at"], now["at"]))
+
+# What cannot be read is said
+r = strip(608, 231, METRICS_WORK=BOX + "/nowhere", METRICS_DATA=BOX + "/empty")
+check("without a folder of work it says Unknown, and has no points", (r.returncode, read()[1]["points"], read()[1]["number"]["words"][0]), (0, [], "Unknown"))
+for args in ((608,), ("wide", 231), (10, 231)):
+    r = strip(*args)
+    check(f"refused with one line: {args}", (r.returncode, r.stdout, r.stderr.count("\n")), (1, "", 1))
+r = strip(608, 231, E2D="/usr/bin/false")
+check("an engine that fails is said in one line, and the last strip stays", (r.returncode, r.stderr.count("\n"), len(read()[0])), (1, 1, 608 * 231 * 4))
+check("nothing half is left", sorted(f for f in os.listdir(BOX) if f.count(".") > 1), [])
+
+shutil.rmtree(BOX)
+print("all right" if not failed else f"{failed} wrong")
+sys.exit(failed > 0)

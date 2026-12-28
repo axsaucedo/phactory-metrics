@@ -33,7 +33,7 @@ run:
 	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
 
 test: lint
-	@checks/now.py && checks/report.py && checks/keys.py
+	@checks/now.py && checks/report.py && checks/strip.py && checks/keys.py
 
 speed:
 	@checks/speed.py

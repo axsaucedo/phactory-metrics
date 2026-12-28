@@ -4,11 +4,13 @@
 //   ground                  on a dark ground, for pictures
 //   floor                   as a screen of the Phactory Floor: Backspace leads back to it
 //   typing                  the engine shows the Floor's row of keys, and wants to know when letters are typed into a field
+//   strip=WxH points=FILE   the pace alone, as a strip for the top of the Floor, and where its points are. strip.py calls it
 //   data=FOLDER demo        with made-up numbers, whose clock stands still
 const INK = "#f1eaff", DIM = "#8f8aa3", CARD = "#a870ff12", EDGE = "#a870ff26", GRID = "#ffffff12";
 const RED = "#ff5e87", PURPLE = "#a870ff", AMBER = "#ffb454", GREEN = "#2ee6a0", GREY = "#8f8aa3", BLUE = "#00b0ff";
 const LILAC = "#bbb5cc";
 const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY };
+const strip = args.find(a => a.startsWith("strip="))?.slice(6).split("x").map(Number);
 const kept = args.find(a => a.endsWith(".json")), data = args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data", source = kept ?? data + "/now.json";
 const made = args.includes("demo"), floor = args.includes("floor");
 stage.foot = " ";  // no words of the engine there. On the Floor it shows the row of keys that all its screens share
@@ -66,7 +68,7 @@ function gauge(x, y, w, h) {
     const px = i ? x + w - 18 : x + 18, o = { align: i ? "right" : "left" }, yy = y + h / 2 - f * 2.5, clip = (t, size, weight) => (textWidth(t, size, weight) > room ? size * room / textWidth(t, size, weight) : size);
     say(a, px, yy, { ...o, fontSize: clip(a, f, 400) }); say(num(n), px, yy + f * 1.2, { ...o, fontSize: f * 1.7, fontWeight: 700, fill: INK }); say(says(s), px, yy + f * 3.4, { ...o, fontSize: clip(says(s), f, 400), fill: way < 0 ? RED : way > 0 ? GREEN : DIM });
   });
-  const off = d.last - d.target_hour; spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, "The last 60 minutes", ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]);
+  spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, "The last 60 minutes", sums());
 }
 // One line: the cause, and nobody who waits. The rest is behind the pointer and Enter.
 function cause(x, y, w, h) {
@@ -164,7 +166,30 @@ function head(W, right, o = {}) {
   if (right) say(right, W - 20, 10, { fontSize: 22, align: "right", ...o });
 }
 let buttons = [];
+// Only the number and the pace. In a low one without words and hours.
+function drawStrip([W, H]) {
+  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = Date.now() / 1000 - d.at > 900 && !made; f = 22;
+  if (d.last == null) { say(d.word, 14, H / 2 - 18, { fontSize: 26, fontWeight: 700, fill: c }); return writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, left, right, top: t, bottom: b, points: [], number: { left: 0, right: W, words: [d.word, d.why ?? ""] } })); }
+  const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + clock(d.at) : "of " + d.target_hour;
+  if (low) { say(num(d.last), 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c }); say(state, 20 + textWidth(num(d.last), d.last > 999 ? 28 : 40, 700), H / 2 - 8, { fontSize: 18, fill: old ? RED : DIM, width: 70, maxLines: 1 }); }
+  else {
+    say(num(d.last), 14, H / 2 - 62, { fontSize: d.last > 999 ? 36 : 54, fontWeight: 700, fill: INK }); say(d.word, 15, H / 2 - 2, { fontSize: Math.min(24, 24 * 106 / textWidth(d.word, 24, 700)), fontWeight: 700, fill: c }); say(state, 15, H / 2 + 28, { fontSize: 18, fill: old ? RED : DIM });
+    for (let i = 0; i <= 24; i += 6) say(two(i), Math.min(X(i * 4), W - 22), b + 5, { fontSize: 17, align: "center" }); out.push(line({ x1: left, x2: right, y1: b, y2: b, stroke: "#ffffff2e", strokeWidth: 1 }));
+  }
+  for (const [from, to] of !d.rest ? [] : d.rest[0] < d.rest[1] ? [d.rest] : [[0, d.rest[1]], [d.rest[0], 24]]) out.push(rect({ x: X(from * 4), y: t, width: X(to * 4) - X(from * 4), height: b - t, fill: fade(BLUE, 0.1) }));
+  out.push(path({ d: curve(d.pace_yesterday.map((v, i) => [X(i), Y(v)])), stroke: fade(GREY, 0.5), strokeWidth: 2 }));
+  const pts = d.pace.map((v, i) => [X(i == last ? d.pace_ends : i), Y(v)]).filter((p, i, a) => !i || p[0] - a[i - 1][0] > 0.01), p = pts[pts.length - 1];
+  if (pts.length > 1) { const s = curve(pts); out.push(path({ d: s + "L" + [p[0], b] + "L" + [left, b] + "Z", fill: grade(0, 1, fade(PURPLE, 0.42), fade(PURPLE, 0.02)) }), path({ d: s, stroke: PURPLE, strokeWidth: low ? 2.5 : 3.5, glow: { size: 10, color: PURPLE, strength: 0.35 } })); }
+  out.push(line({ x1: left, x2: right, y1: Y(goal), y2: Y(goal), stroke: GREEN, strokeWidth: 2, dash: [8, 6] })); if (!low) say("target " + goal, left + 4, Y(goal) - 24, { fontSize: 17, fill: GREEN });
+  out.push(circle({ x: p[0], y: p[1], r: low ? 5 : 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
+  const points = d.pace_yesterday.map((was, i) => i < last ? [X(i), Y(d.pace[i]), quarter(i), "commits: " + num(d.pace[i]), "yesterday: " + num(was), "target: " + num(goal)] : [X(i), Y(was), quarter(i), "yesterday: " + num(was), "target: " + num(goal), "today: not yet"]).filter(q => q[0] < p[0] - 1 || q[0] > p[0] + 1);
+  points.push([p[0], p[1], clock(d.at), "commits: " + num(d.last), "yesterday: " + num(d.yesterday), "target: " + num(goal)]); points.sort((a, b) => a[0] - b[0]);
+  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: ["The last 60 minutes", ...sums()] } }));
+}
+// What stands behind the number of the last 60 minutes.
+function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
 function draw() {
+  if (strip) { out = []; if (d) { drawStrip(strip); stage.add(...out); d = null; } return; }
   const W = stage.width, H = stage.height, cols = W >= 2000 ? 3 : W >= 1300 ? 2 : 1; if (args.includes("typing")) stage.typing = !!form; out = []; spots = []; buttons = []; f = cols == 3 ? 25 : 22;
   const show = () => { const old = stage.children.filter(c => c.id != "tip"); stage.add(...out); if (old.length) stage.remove(...old); tip.toFront(); aim(); };
   if (rep) { drawReport(W, H); return show(); }
@@ -332,4 +357,4 @@ function pressed(e) {
   else if (k == "Enter" && live) { picked = live.waits?.[0]?.[0] ?? ""; draw(); }
 }
 draw(); onFile(source, take); on("resize", () => { hand = null; draw(); if (rep) open(rep.kind, rep.back); }); on("pointermove", moved); on("click", clicked); on("key", pressed);
-if (!kept) { setTimeout(tick, 100); setInterval(tick, 60000); }
+if (!kept && !strip) { setTimeout(tick, 100); setInterval(tick, 60000); }
