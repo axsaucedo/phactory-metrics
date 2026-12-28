@@ -103,7 +103,9 @@ def repositories(now, days=8):
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
     # A copy has the same commits, and the project itself is to give them its name.
     found.sort(key=lambda r: (is_copy(r), r))
-    active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - days * DAY}", "--format=%h") != ""]
+    since = now - days * DAY
+    newest = {r: log(r, since, "--all", "-1", "--format=%ct") for r in found}
+    active = [r for r in found if newest[r] is None or int(newest[r] or 0) >= since]
     if days == 8:
         save(DATA + "/repositories.json", {"at": clock(), "work": WORK, "active": active})
     return active
@@ -396,8 +398,7 @@ def look(moments, live=False):
         for d in back if not unread else []:
             save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
     if live:
-        there = {*(read(DATA + "/repositories.json") or {}).get("active", [])}
-        save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k.split("\n")[0] in there})
+        save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k and os.path.isdir(k.split("\n")[0])})
     return out
 
 
