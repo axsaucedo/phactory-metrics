@@ -265,5 +265,36 @@ count("live", METRICS_LS=BOX + "/ls.json")
 check("a day that is kept is not written again", os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns, before)
 
 shutil.rmtree(BOX)
+# What git said is kept until something changes, and then it is asked again
+world(3)
+repository("two", some(4, NOW, "feat: another"))
+one, live = BOX + "/work/one", lambda: (count("", METRICS_NOW=str(NOW)), json.load(open(BOX + "/data/now.json")))[1]
+once = {"GIT_AUTHOR_DATE": f"{NOW - 60} +0000", "GIT_COMMITTER_DATE": f"{NOW - 60} +0000", "GIT_AUTHOR_NAME": "Me", "GIT_COMMITTER_NAME": "Me", "GIT_AUTHOR_EMAIL": ME, "GIT_COMMITTER_EMAIL": ME}
+do = lambda *a, **e: subprocess.run(["git", "-C", one, *a], check=True, capture_output=True, text=True, env={**os.environ, **once, **e}).stdout.strip()
+live()
+with open(BOX + "/trace", "w"):
+    pass
+first = live()["last"]
+count("", METRICS_NOW=str(NOW), GIT_TRACE=BOX + "/trace")
+with open(BOX + "/trace") as f:
+    check("where nothing changed git is not asked", (first, sum(" log " in l for l in f)), (7, 0))
+tree = do("rev-parse", "main^{tree}")
+do("update-ref", "refs/heads/main", do("commit-tree", tree, "-p", "main", "-m", "feat: one more"))
+check("a new commit counts at once", (live()["last"], live()["landed"][0][2]), (8, "one more"))
+do("update-ref", "refs/heads/feat/deep/branch", do("commit-tree", tree, "-p", "main", "-m", "feat: on a branch"))
+check("one on a new branch too", live()["last"], 9)
+do("pack-refs", "--all")
+check("packed refs change no number", live()["last"], 9)
+do("update-ref", "refs/heads/feat/deep/branch", do("commit-tree", tree, "-p", "main", "-m", "feat: a third", "-m", "x"))
+check("a rewritten commit takes the place of the old one", live()["last"], 9)
+do("branch", "-D", "feat/deep/branch")
+check("a branch that goes takes its commit along", live()["last"], 8)
+do("update-ref", "refs/heads/main", do("commit-tree", tree, "-p", "main", "-m", "feat: by another address", GIT_AUTHOR_EMAIL="second@example.test"))
+check("one by an address that is not yours does not count", live()["last"], 8)
+do("config", "user.email", "second@example.test")
+check("and does once the repository has it", live()["last"], 9)
+with open(BOX + "/data/logs.json", "w") as f:
+    f.write('{"half')
+check("a broken memory is no end of it", live()["last"], 9)
 print("all right" if not failed else f"{failed} wrong")
 sys.exit(failed > 0)

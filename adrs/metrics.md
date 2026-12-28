@@ -44,7 +44,9 @@ It reads git and ph's log once a minute. There is no server and no database: Gra
 
 ## 5. The pace as a strip above the Floor
 
-The Floor shows the pace over the day at its very top. `now strip` writes it as plain pixels and a file with the points and their words, and the Floor draws the box of the pointer itself, since starting a program for each move is too slow. It draws at once from the numbers that are there. If they are older than five minutes it counts and draws again. Once a minute would keep about 8% of a core busy all day, and every five minutes takes under 2%.
+The Floor shows the pace over the day at its very top. `now strip` writes it as plain pixels and a file with the points and their words, and the Floor draws the box of the pointer itself, since starting a program for each move is too slow. It draws at once from the numbers that are there. If they are older than four minutes it counts and draws again, so a call every five minutes always does.
+
+To start git for each repository was nearly all that a count cost. So what git said is kept in `data/logs.json`, and asked again only where a branch, a tag or the settings have changed. A count takes about one second of a core, and nine where all is new.
 
 **Not taken:** two panes. They need two programs that stay, and a window that is high enough for both.
 

@@ -58,9 +58,9 @@ def older(by):
         json.dump({**now, "at": now["at"] - by}, f)
 
 
-older(280)
+older(230)
 strip(608, 231)
-check("numbers of 280 seconds are taken as they are", read()[1]["at"], now["at"] - 280)
+check("numbers of 230 seconds are taken as they are", read()[1]["at"], now["at"] - 230)
 older(300)
 seen, going = [], True
 
