@@ -223,7 +223,7 @@ check("seven finished days are kept, and not today", (len(kept), time.strftime("
 with open(f"{BOX}/data/days/{kept[-1]}") as f:
     day = json.load(f)
 check("today has the new target, and yesterday keeps its own", (d["target_day"], day["target"]), (480, 240))
-check("yesterday has its commits and its target", ([c[1:] for c in day["commits"]], day["target"], len(day["sessions"])), ([["days", False], ["days", True]], 240, 24))
+check("yesterday has its commits and its target, and no sessions, since the log begins today", ([c[1:] for c in day["commits"]], day["target"], day["sessions"]), ([["days", False], ["days", True]], 240, None))
 before = os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns
 count("live", METRICS_LS=BOX + "/ls.json")
 check("a day that is kept is not written again", os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns, before)
