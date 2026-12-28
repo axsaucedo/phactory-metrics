@@ -247,6 +247,9 @@ with open(BOX + "/says", "w") as f:
 os.chmod(BOX + "/says", 0o755)
 raw("config", "log.showSignature", "true"), raw("config", "gpg.program", BOX + "/says")
 raw("update-ref", "refs/heads/signed", raw("hash-object", "-t", "commit", "-w", "--stdin", say=f"tree {raw('rev-parse', 'main^{tree}')}\nauthor {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n made up\n -----END PGP SIGNATURE-----\n\nfeat: signed\n".encode()))
+raw("update-ref", "refs/heads/odd", raw("hash-object", "-t", "commit", "-w", "--stdin", say=f"tree {raw('rev-parse', 'main^{tree}')}\nauthor {who}\ncommitter {who}\n\nfeat: one\rtwo\n".encode()))
+check("a title with a carriage return in it is one commit as any other", (count() or {}).get("last"), 7)
+raw("update-ref", "-d", "refs/heads/odd")
 check("a signed commit counts, and no program of its repository starts", (count()["last"], os.path.exists(BOX + "/started")), (6, False))
 
 # Live: ph's own word, and the days that are kept

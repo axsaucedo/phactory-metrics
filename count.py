@@ -42,8 +42,9 @@ def clock():
 
 def git(where, *args):
     # By its own folder, or git would answer for a repository further up when this one is broken.
-    r = subprocess.run(["git", "--git-dir", where + "/.git", *args], capture_output=True, text=True, errors="replace")
-    return r.stdout if r.returncode == 0 else None
+    r = subprocess.run(["git", "--git-dir", where + "/.git", *args], capture_output=True)
+    # As text it would turn a carriage return in a title into a new line.
+    return r.stdout.decode(errors="replace") if r.returncode == 0 else None
 
 
 def refs(r):
