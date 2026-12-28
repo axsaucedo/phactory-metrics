@@ -30,7 +30,7 @@ def read_days(now):
     made, unread, _ = count.commits(now, first - count.HOUR, now, span)
     ls, rows = count.sessions_now(), count.waited()
     try:
-        work, _ = count.turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
+        work, _ = count.turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None, first - count.DAY)
     except OSError:
         work = []
         unread.append("ph's log")
