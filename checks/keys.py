@@ -166,6 +166,14 @@ try:
     until("now can says yes here", lambda: subprocess.run([ROOT + "/now", "can"], env=env).returncode == 0, 1)
     without = alone("can"), alone("floor")
     until("without the engine it says no, and floor one line", lambda: [r.returncode for r in without] == [1, 1] and without[0].stderr == "" and without[1].stderr.count("\n") == 1, 1)
+    # The program that make install puts elsewhere, into a folder with a blank and a quote in its name
+    put_in = lambda *more: subprocess.run([ROOT + "/checks/install.sh", far + "/it's a bin", *more], capture_output=True, text=True)
+    program = far + "/it's a bin/phactory-metrics"
+    until("make install puts a program there that runs this now, twice too", lambda: [put_in().returncode, put_in().returncode, subprocess.run([program, "can"], cwd="/", env=env).returncode] == [0, 0, 0], 1)
+    until("and takes it away", lambda: put_in("remove").returncode == 0 and not os.path.exists(program), 1)
+    with open(program, "w") as f:
+        f.write("somebody else's")
+    until("a file that is not ours stays", lambda: put_in().returncode == 1 and put_in("remove").returncode == 1 and open(program).read() == "somebody else's", 1)
     shutil.rmtree(far)
 finally:
     daemon.send_signal(signal.SIGTERM)
