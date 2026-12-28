@@ -49,6 +49,14 @@ def world(last, before=0, yesterday=0, turns=(), errors=()):
     fixes = min(2, last)
     repository("one", some(yesterday, NOW - 86400) + some(before, NOW - 3600) + some(last - fixes, NOW) + some(fixes, NOW, "fix: a thing"))
     log(turns, errors)
+    waiting()
+
+
+def waiting(now=(), past=()):
+    """What ph says of those who wait: now as (session, since, kind, state), past as (session, since, left)."""
+    with open(BOX + "/waits.json", "w") as f:
+        json.dump({"open": [{"pane": p, "waiting_since": s, "kind": k, "state": st, "group": "holds"} for p, s, k, st in now],
+                   "past": [{"pane": p, "since": s, "left": l, "kind": "needs", "group": "holds"} for p, s, l in past]}, f)
 
 
 def count(*args, **env):
@@ -56,7 +64,7 @@ def count(*args, **env):
         f.write(f"[user]\n\temail = {ME}\n")
     with open(BOX + "/settings.conf", "w") as f:
         f.write("# made up\ntarget = 240\nusual = 5\n")  # 10 an hour, so 2 sessions are needed
-    env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
+    env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
            "GIT_CONFIG_GLOBAL": BOX + "/gitconfig", **env}
     r = subprocess.run([sys.executable, ROOT + "/count.py", *(args or ["--at", str(NOW)])], capture_output=True, text=True, env=env)
     if r.returncode:
@@ -106,10 +114,25 @@ repository("other", some(3, NOW, "feat: by another"), OTHER)
 repository("publish/one", some(3, NOW, "feat: a thing"))
 repository("tmp/trial", some(4, NOW, "test: made up"))
 d = count()
-check("a copy counts once, a stranger and a trial not at all", (d["last"], d["projects"]), (5, [["one", 5]]))
+check("a copy counts once, a stranger and a trial not at all", (d["last"], d["projects"]), (5, [["one", 5, 0]]))
 with open(BOX + "/data/me", "w") as f:
     f.write(OTHER + "\n")
 check("a further address of you counts", count()["last"], 8)
+
+# What fills the room
+world(2, yesterday=3, turns=busy(2, 1800))
+repository("gone quiet", some(4, NOW - 86400, "feat: only yesterday"))
+check("projects against yesterday, also one that rests now", count()["projects"], [["one", 2, 3], ["gone quiet", 0, 4]])
+world(0, turns=busy(2, 1800))
+repository("lands", [(NOW - 7200, "feat: too long ago"), (NOW - 300, "fix(x): a fault"), (NOW - 200, "docs: a paper"), (NOW - 100, "Merge branch 'b': a thing: whole"), (NOW - 50, "refactor: the same")])
+repository("other", [(NOW - 100, "feat: of a stranger")], OTHER)
+check("what landed, the newest first, without papers and strangers", count()["landed"], [[NOW - 100, "lands", "a thing: whole"], [NOW - 300, "lands", "a fault"]])
+waiting([("a", NOW - 900, "needs", "idle")], [("b", NOW - 7200, NOW - 3000), ("phantom", NOW - 7200, NOW - 60)])
+d = count()
+check("who waited over the day", (d["waiting"][-10:], len(d["waiting"])), ([1, 1, 1, 1, 1, 0, 0, 1, 1, 1], 62))
+check("sessions at work over the day, and how many are needed", (d["at_work"][-4:], d["needed"]), ([0.0, 2.0, 2.0, 2.0], 2.0))
+os.remove(BOX + "/waits.json")
+check("without a word from ph on who waits, there is no such line", "waiting" in count(), False)
 
 # What cannot be read is said
 world(5, turns=busy(1))
@@ -137,10 +160,12 @@ with open(BOX + "/ph/log.jsonl", "w") as f:
         f.write(json.dumps({"t": t * 1000, **r}) + "\n")
 with open(BOX + "/ls.json", "w") as f:
     json.dump([{"pane": p, "state": s, "level": l} for p, s, l in (("a", "working", "worker"), ("cut", "idle", "worker"), ("b", "blocked", "coordinator"), ("shell", "idle", ""))], f)
+waiting([("b", now - 50, "needs", "blocked"), ("b", now - 90, "permission", "blocked"), ("shut", now - 99, "needs", "gone")])
 check("counting prints nothing", count("live", METRICS_LS=BOX + "/ls.json"), None)
 with open(BOX + "/data/now.json") as f:
     d = json.load(f)
 check("who waits and who has no work", d["cause_lines"][-1], "1 waits for you, 1 has no work")
+check("who waits, the longest, once, and none that is closed", d["waits"], [["b", now - 90, "a permission"]])
 kept = sorted(os.listdir(BOX + "/data/days"))
 check("seven finished days are kept, and not today", (len(kept), time.strftime("%Y-%m-%d.json") in kept), (7, False))
 with open(f"{BOX}/data/days/{kept[-1]}") as f:
