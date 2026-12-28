@@ -2,6 +2,7 @@
 # How your coding agents do now, in this terminal. q ends it.
 #   now         live
 #   now floor   as a screen of the Phactory Floor: Backspace leads back to it
+#   now strip WIDTH HEIGHT OUT    the pace as a strip for the top of the Floor, into OUT.rgba and OUT.json
 #   now can     whether all that it needs is there, by its exit code
 #   now demo    with made-up numbers, all keys work
 #   now demo test ground < COMMANDS    plays commands without a screen, for pictures
@@ -9,12 +10,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "$1" = demo ]; then
   python3 "$here/docs/demo.py" || exit 1
   . "$here/tmp/demo/env"
+  if [ "$2" = strip ]; then shift; fi
   if [ "$2" = test ]; then shift 2; set -- demo "$@"; test=test; fi
 fi
 # The 2D engine: from E2D, or on the PATH, or built in a folder beside this repository, also when this is a worktree of it.
 beside=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$here/.git")")/..
 for engine in "$E2D" "$(command -v e2d)" "$beside"/phantom-engine/tmp/target/release/e2d "$beside"/engine-2d/tmp/target/release/e2d; do
   [ -x "$engine" ] && [ "$1" = can ] && command -v python3 >/dev/null && exit 0
+  [ -x "$engine" ] && [ "$1" = strip ] && { shift; exec python3 "$here/strip.py" "$engine" "$@"; }
   [ -x "$engine" ] && [ "$1" = floor ] && "$engine" page 2>/dev/null | grep -q "stage.typing" && set -- "$@" typing
   [ -x "$engine" ] && [ "$1" != can ] && exec "$engine" $test "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
 done
