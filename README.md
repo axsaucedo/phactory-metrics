@@ -41,9 +41,9 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 | Backspace | one step back |
 | `q` | ends it |
 
-The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, or as letters into a file.
+The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > week.txt` writes it as letters into a file. `day` and `month` work too.
 
-In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip WIDTH HEIGHT OUT` draws into files and counts anew after five minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
+In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew after five minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
 
 ## What it reads, and what not
 
@@ -69,7 +69,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 - `checks/strip.py`: 30 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
-`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
+`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 
 ## License
 
