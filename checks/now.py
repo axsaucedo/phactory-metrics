@@ -3,7 +3,7 @@
 
   checks/now.py    all of it, in tmp/check
 """
-import json, os, shutil, subprocess, sys, time
+import gzip, json, os, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX = ROOT + "/tmp/check"
@@ -103,6 +103,30 @@ check("too few sessions", (d["cause"], d["cause_lines"]), ("Too few sessions at 
 world(4, turns=busy(4), errors=[NOW - 60, NOW - 7200])
 d = count()
 check("enough sessions, each slow", (d["cause"], d["cause_lines"]), ("Each session is slow", ["1 commits an hour each, usually 5", "1 error in this hour"]))
+# The same log in days beside the present one: packed, plain, and one that is just being packed
+whole = count()
+log_ = BOX + "/ph/log.jsonl"
+with open(log_) as f:
+    parts = f.readlines()
+cut = [0, len(parts) // 3, 2 * len(parts) // 3, len(parts)]
+day_ = lambda i: time.strftime("%Y-%m-%d", time.gmtime(NOW - i * 86400))
+with gzip.open(f"{BOX}/ph/log-{day_(2)}.jsonl.gz", "wt") as f:
+    f.writelines(parts[:cut[1]])
+with open(f"{BOX}/ph/log-{day_(1)}.jsonl", "w") as f:
+    f.writelines(parts[cut[1]:cut[2]])
+with open(f"{BOX}/ph/log-{day_(1)}.jsonl.gz", "wb") as f:
+    f.write(b"half")
+with open(f"{BOX}/ph/log-2020-01-01.jsonl", "w") as f:
+    f.write("too old to be read\n" + parts[0].replace("working", "error"))
+with open(log_, "w") as f:
+    f.writelines(parts[cut[2]:])
+split = count()
+check("a log that lies in days gives the same", {k: split[k] for k in split if split[k] != whole[k]}, {})
+for name in os.listdir(BOX + "/ph"):
+    if name.startswith("log-"):
+        os.remove(f"{BOX}/ph/{name}")
+with open(log_, "w") as f:
+    f.writelines(parts)
 check("the same in one line", d["short"], "1 an hour, usually 5")
 world(10, turns=busy(1))
 check("on target, so nothing holds it up", count()["cause"], "Nothing")

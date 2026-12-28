@@ -8,7 +8,7 @@
 
 Of sessions it reads only times, states and names, never what was said.
 """
-import bisect, collections, json, os, re, subprocess, sys, time
+import bisect, collections, gzip, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("METRICS_DATA", HERE + "/data")
@@ -159,33 +159,44 @@ def to_main(a, b, places):
     return list(out.values())
 
 
-def turns(now, awake):
-    """When each session was at work, as (session, from, to), from ph's log. awake: those at work now by ph, or None."""
+def log_lines(since):
+    """ph's log from a moment on, the oldest first. Older days may lie beside it, packed or not, each named after a day; what counts is the time in a line."""
+    first, days = time.strftime("%Y-%m-%d", time.gmtime(since)), {}
+    for f in sorted(os.listdir(PH)):
+        if m := re.fullmatch(r"log-(\d{4}-\d\d-\d\d)\.jsonl(\.gz)?", f):
+            if m[1] >= first:
+                days.setdefault(m[1], f)  # while a day is packed both are there, and the plain one is whole
+    for f in [*(days[d] for d in sorted(days)), "log.jsonl"]:
+        with (gzip.open if f.endswith(".gz") else open)(f"{PH}/{f}", "rt", errors="replace") as lines:
+            yield from lines
+
+
+def turns(now, awake, since=None):
+    """When each session was at work, as (session, from, to), from ph's log of the last nine days or since a moment. awake: those at work now by ph, or None."""
     out, open_, errors, last, restart = [], {}, [], None, 0
-    with open(PH + "/log.jsonl", errors="replace") as f:
-        for line in f:
-            try:
-                r = json.loads(line)
-                t, who = r["t"] / 1000, r.get("pane")
-            except (ValueError, KeyError, TypeError):
-                continue
-            if t > now:
-                break
-            if last and t - last > 120:  # ph itself was away
-                out += [(p, s, last) for p, s in open_.items()]
-                open_.clear()
-            last = t
-            if r.get("op") == "restart":
-                restart = t
-            if "op" not in r and "state" in r:
-                if r["state"] == "working":
-                    open_.setdefault(who, t)
-                elif who in open_:
-                    out.append((who, open_.pop(who), t))
-                if r["state"] == "error":
-                    errors.append(t)
-            elif ("exit" in r or r.get("op") == "kill") and who in open_:
+    for line in log_lines(since or now - 9 * DAY):
+        try:
+            r = json.loads(line)
+            t, who = r["t"] / 1000, r.get("pane")
+        except (ValueError, KeyError, TypeError):
+            continue
+        if t > now:
+            break
+        if last and t - last > 120:  # ph itself was away
+            out += [(p, s, last) for p, s in open_.items()]
+            open_.clear()
+        last = t
+        if r.get("op") == "restart":
+            restart = t
+        if "op" not in r and "state" in r:
+            if r["state"] == "working":
+                open_.setdefault(who, t)
+            elif who in open_:
                 out.append((who, open_.pop(who), t))
+            if r["state"] == "error":
+                errors.append(t)
+        elif ("exit" in r or r.get("op") == "kill") and who in open_:
+            out.append((who, open_.pop(who), t))
     if last is None:
         raise OSError("ph's log is empty")
     for p, s in open_.items():
