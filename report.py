@@ -11,7 +11,7 @@ import collections, json, os, shutil, statistics, subprocess, sys, time
 import count
 
 # From CHARTS, or on the PATH, or built in a folder beside this one.
-CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or os.path.dirname(count.HERE) + "/terminal-charts/target/release/charts"
+CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or count.BESIDE + "/terminal-charts/target/release/charts"
 SPAN = {"day": 1, "week": 7, "month": 30}
 KEPT = 37  # days: a month, and the week before it
 

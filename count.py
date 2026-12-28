@@ -23,8 +23,10 @@ def lines(name):
         return []
 
 
-# The folder with your repositories: from METRICS_WORK, or the first line of data/work, or the folder that this one stands in.
-WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), os.path.dirname(HERE)))
+# The folder that this repository stands in, also when this is a worktree of it.
+BESIDE = os.path.dirname(os.path.dirname(subprocess.run(["git", "-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip() or HERE + "/.git"))
+# The folder with your repositories: from METRICS_WORK, or the first line of data/work, or BESIDE.
+WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), BESIDE))
 SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it is shown by
 PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
