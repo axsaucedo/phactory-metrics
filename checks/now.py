@@ -227,6 +227,13 @@ os.remove(BOX + "/ph/log.jsonl")
 d = count()
 check("without ph's log the word holds and the cause is unknown", (d["word"], d["cause"], d["cause_lines"]), ("Behind", "Unknown", ["ph's log cannot be read: No such file or directory"]))
 world(5, turns=busy(1))
+torn = "log-" + time.strftime("%Y-%m-%d", time.gmtime(NOW - 86400)) + ".jsonl.gz"
+for what, data in (("cut short", gzip.compress(b"x" * 9999)[:-12]), ("broken inside", gzip.compress(b"")[:10] + b"\xff" * 30)):
+    with open(f"{BOX}/ph/{torn}", "wb") as f:
+        f.write(data)
+    d = count() or {}
+    check(f"a packed day that is {what} is named, and the commits still count", (d.get("last"), d.get("cause_lines")), (5, [f"ph's log cannot be read: {torn} is broken"]))
+world(5, turns=busy(1))
 shutil.rmtree(BOX + "/work")
 d = count()
 check("without the folder of the work it is unknown and not stopped", (d["word"], "last" in d), ("Unknown", False))

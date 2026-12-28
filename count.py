@@ -8,7 +8,7 @@
 
 Of sessions it reads only times, states and names, never what was said.
 """
-import bisect, collections, gzip, json, os, re, subprocess, sys, time
+import bisect, collections, gzip, json, os, re, subprocess, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("METRICS_DATA", HERE + "/data")
@@ -211,7 +211,10 @@ def log_lines(since):
                 days.setdefault(m[1], f)  # while a day is packed both are there, and the plain one is whole
     for f in [*(days[d] for d in sorted(days)), "log.jsonl"]:
         with (gzip.open if f.endswith(".gz") else open)(f"{PH}/{f}", "rt", errors="replace") as lines:
-            yield from lines
+            try:
+                yield from lines
+            except (EOFError, zlib.error):
+                raise OSError(f"{f} is broken") from None
 
 
 def turns(now, awake, since=None):
