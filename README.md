@@ -6,10 +6,10 @@ A screen in the terminal that says how your coding agents do **now**: are the la
 
 ## What you need
 
-- A Mac with an Apple chip, and a terminal that shows pictures, such as Ghostty.
+- A Mac with an Apple chip, and a terminal that shows pictures, such as Ghostty. In tmux the screen is only stray characters.
 - git and Python 3. Xcode's command line tools have both.
 - [phantom-engine](https://github.com/axsaucedo/phantom-engine), the 2D engine that draws the screen, built in a folder beside this one. Its program is called `e2d`. Building it needs [Rust](https://rustup.rs).
-- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too, with `make -C phantom-charts setup build`. Without it the screen works, and the reports say what is missing.
+- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too. Without it the screen works, and the reports say what is missing.
 - phactory, for the sessions. Without it the commits are right, and so is the word below the gauge, such as "On target" or "Behind", and what holds you up is "Unknown".
 
 ## Try it
@@ -17,6 +17,8 @@ A screen in the terminal that says how your coding agents do **now**: are the la
 ```sh
 git clone https://github.com/axsaucedo/phantom-engine
 make -C phantom-engine setup build    # once: fetches the engine's parts, and takes some minutes
+git clone https://github.com/axsaucedo/phantom-charts
+make -C phantom-charts setup build    # for the reports, keys 2 to 4
 git clone https://github.com/axsaucedo/phactory-metrics
 cd phactory-metrics
 make setup             # says what is there and what is missing. Only what it calls needed stops the screen
@@ -41,7 +43,7 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 | Backspace | one step back |
 | `q` | ends it |
 
-The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > week.txt` writes it as letters into a file. `day` and `month` work too.
+The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > ~/week.txt` writes it as letters into a file. `day` and `month` work too.
 
 In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew after five minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
 
