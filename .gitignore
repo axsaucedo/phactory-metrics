@@ -1,6 +1,8 @@
 tmp/
 private/
+STATUS.md
 .github/worktrees/
+.github/adrs/
 __pycache__/
 # What was counted on this Mac, and what is set for it. It has the names of private projects.
 data/

@@ -11,7 +11,7 @@ import collections, json, os, shutil, statistics, subprocess, sys, time
 import count
 
 # From CHARTS, or on the PATH, or built in a folder beside this one.
-CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or count.BESIDE + "/terminal-charts/target/release/charts"
+CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or next((c for c in (f"{count.BESIDE}/{d}/target/release/charts" for d in ("phantom-charts", "terminal-charts")) if os.path.exists(c)), "https://github.com/axsaucedo/phantom-charts, in a folder beside this one")
 SPAN = {"day": 1, "week": 7, "month": 30}
 KEPT = 37  # days: a month, and the week before it
 
@@ -139,7 +139,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     size = more[more.index("--png") + 2] if "--png" in more else ""
     wide = int(size.split("x")[0]) > 1500 if size else os.get_terminal_size().columns > 93 if sys.stdout.isatty() else False
-    p = page(kind, int(more[0]) if more and more[0].isdigit() else 0, int(time.time()), wide)
+    p = page(kind, int(more[0]) if more and more[0].isdigit() else 0, count.clock(), wide)
     if "--page" in more:
         print(json.dumps(p, indent=1))
         sys.exit()

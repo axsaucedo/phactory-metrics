@@ -1,0 +1,6 @@
+phactory-metrics
+Copyright 2026 Alejandro Saucedo
+
+Nothing of others is in this repository. It starts two programs that are built from repositories of their own: e2d
+(https://github.com/axsaucedo/phantom-engine) and charts (https://github.com/axsaucedo/phantom-charts).
+The film is drawn with San Francisco, the font of macOS, which is not included.

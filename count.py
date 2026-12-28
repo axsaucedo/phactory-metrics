@@ -35,6 +35,11 @@ DAY_FORM = 2  # the same for the file of a finished day
 FORM = 3  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
+def clock():
+    """Now, in seconds. It stands still at METRICS_NOW, for made-up numbers."""
+    return int(os.environ.get("METRICS_NOW") or time.time())
+
+
 def git(where, *args):
     # By its own folder, or git would answer for a repository further up when this one is broken.
     r = subprocess.run(["git", "--git-dir", where + "/.git", *args], capture_output=True, text=True, errors="replace")
@@ -59,7 +64,7 @@ def read(path):
 def repositories(now, days=8):
     """Those with a commit in so many days before now. Looking through all folders takes seconds, so once an hour is enough."""
     kept = read(DATA + "/repositories.json") if days == 8 else None
-    if kept and kept["work"] == WORK and 0 <= time.time() - kept["at"] < HOUR:
+    if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR:
         return kept["active"]
     if not os.path.isdir(WORK):
         raise OSError(f"{WORK} cannot be read")
@@ -72,7 +77,7 @@ def repositories(now, days=8):
     found.sort(key=lambda r: ("/publish/" in r, r))
     active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - days * DAY}", "--format=%h") != ""]
     if days == 8:
-        save(DATA + "/repositories.json", {"at": int(time.time()), "work": WORK, "active": active})
+        save(DATA + "/repositories.json", {"at": clock(), "work": WORK, "active": active})
     return active
 
 
@@ -406,7 +411,8 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
 
 def day_of(d, end, s, made, work, rows, project, landings, kept=None):
     """One day, from its midnight d to end, which is now if it is not over. Without landings those of kept are taken."""
-    (day, rest), old = target_at(end - 1, s), read(day_file(d)) or {}
+    over = midnight(d + DAY + HOUR)  # one that is set in this very second counts today, and not for a day that ends in it
+    (day, rest), old = target_at(min(end, over - 1), s), read(day_file(d)) or {}
     mine = [list(c) for c in made if d <= c[0] < end]
     if len(old.get("commits", [])) > len(mine):  # history has been rewritten since
         mine = old["commits"]
@@ -439,6 +445,6 @@ if __name__ == "__main__":
     elif what == "--hours":
         print(json.dumps(look([int(more[0]) - i * HOUR for i in range(24)])))
     elif what == "--target":
-        set_target(int(time.time()), more)
+        set_target(clock(), more)
     else:
-        save(DATA + "/now.json", look([int(time.time())], True)[0])
+        save(DATA + "/now.json", look([clock()], True)[0])

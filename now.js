@@ -1,11 +1,14 @@
 // How the factory does now. Counts once a minute with count.py and draws what that wrote.
 //   e2d now.js              live
-//   e2d now.js FILE ground  one file of numbers, on a dark ground, for the pictures of the checks
+//   e2d now.js FILE         one file of numbers
+//   ground                  on a dark ground, for pictures
+//   data=FOLDER demo        with made-up numbers, whose clock stands still
 const INK = "#f1eaff", DIM = "#8f8aa3", CARD = "#a870ff12", EDGE = "#a870ff26", GRID = "#ffffff12";
 const RED = "#ff5e87", PURPLE = "#a870ff", AMBER = "#ffb454", GREEN = "#2ee6a0", GREY = "#8f8aa3", BLUE = "#00b0ff";
 const LILAC = "#bbb5cc";
 const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY };
 const kept = args.find(a => a.endsWith(".json")), data = args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data", source = kept ?? data + "/now.json";
+const made = args.includes("demo");
 stage.background = args.includes("ground") ? "#0d0718" : "#0d071800";
 
 const fade = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
@@ -139,8 +142,8 @@ function draw() {
   if (rep) { drawReport(W, H); return show(); }
   say("Phactory Metrics", 20, 12, { fontSize: 26, fontWeight: 700, fill: INK });
   if (!d) { say(wrong || "Counting. The first time takes about 15 seconds.", 20, 64, { width: W - 32, fill: wrong ? RED : DIM }); return show(); }
-  const old = !kept && Date.now() / 1000 - d.at > 180, known = d.last != null;
-  const when = new Date(d.at * 1000), today = when.toDateString() == new Date().toDateString();
+  const old = !kept && !made && Date.now() / 1000 - d.at > 180, known = d.last != null;
+  const when = new Date(d.at * 1000), today = when.toDateString() == new Date(live.at * 1000).toDateString();
   if (back) say((reading ? "reading, " : "") + back + (back == 1 ? " hour back, " : " hours back, ") + (reading ? clock(from - back * 3600) : (today ? "" : when.toDateString().slice(0, 3) + " ") + clock(d.at)), W - 20, 14, { align: "right", fill: BLUE, fontWeight: 650 });
   else say((old ? "not new, from " : "now, ") + clock(d.at), W - 20, 14, { align: "right", fill: old ? RED : DIM });
   const lines = (n, least) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, n)) });
@@ -153,7 +156,7 @@ function draw() {
   const order = { 1: [["gauge", "cause", "waits", "pace", "tiles", "projects", "sessions", "landed"]], 2: [["gauge", "cause", "tiles", "projects"], ["waits", "pace", "sessions", "landed"]], 3: [["gauge", "cause", "tiles", "projects"], ["pace", "sessions"], ["waits", "landed"]] }[cols];
   const parts = { 1: [1], 2: [0.46, 0.54], 3: [0.295, 0.385, 0.32] }[cols], room = W - 32 - (cols - 1) * 14; let x = 16;
   order.forEach((names, i) => { column(names.map(n => P[n]), x, room * parts[i], 56, H - 44); x += room * parts[i] + 14; });
-  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (back ? "← → an hour   Home now   q ends" : kept ? "made-up numbers   q ends" : "d w m report   t target   ← back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
+  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (made ? "made-up numbers   " : "") + (back ? "← → an hour   Home now   q ends" : "d w m report   t target   ← back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
   if (form) targetCard(W, H); else if (picked != null) waitCard(W, H);
   show();
 }
@@ -258,14 +261,14 @@ function typed(e) {
 async function choose(k) {
   const all = live.waits ?? [], i = Math.max(0, all.findIndex(a => a[0] == picked));
   if (k == "Escape" || k == "q") picked = null; else if (k == "ArrowDown" || k == "j") picked = all[Math.min(all.length - 1, i + 1)]?.[0] ?? ""; else if (k == "ArrowUp" || k == "k") picked = all[Math.max(0, i - 1)]?.[0] ?? "";
-  else if (k == "Enter" && all.length) { const who = all[i][0]; picked = null; draw(); try { await run({ limit: 10000 }, "ph", "focus", who); } catch (e) { wrong = "Not gone there: " + failed(e); } }
+  else if (k == "Enter" && all.length) { const who = all[i][0]; picked = null; draw(); if (made) return; try { await run({ limit: 10000 }, "ph", "focus", who); } catch (e) { wrong = "Not gone there: " + failed(e); } }
   draw();
 }
 draw(); onFile(source, take); on("resize", () => { draw(); if (rep) open(rep.kind, rep.back); }); on("pointermove", hand); on("click", hand);
 if (!kept) { count(); setInterval(count, 60000); }
 on("key", e => {
   const k = e.key; if (form) return typed(e); if (picked != null) return choose(k);
-  if (k == "q") quit(0); else if (kept) return; else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape") go(0);
+  if (k == "q") quit(0); else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape") go(0);
   else if (k == "ArrowLeft" || k == "h") go(back + 1); else if (k == "ArrowRight" || k == "l") go(back - 1); else if (k == "Home") go(0);
   else if (k == "t" && live) { form = { at: 0, fields: [String(live.target_day), ...(live.rest ?? ["", ""]).map(String)], fresh: [true, true, true], wrong: "" }; draw(); }
   else if (k == "Enter" && live) { picked = live.waits?.[0]?.[0] ?? ""; draw(); }
