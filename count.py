@@ -76,7 +76,23 @@ def commits(now, since):
                 seen.setdefault((int(at), title), os.path.basename(r))
     if places and len(unread) == len(places):
         raise OSError("git could not be read")
-    return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread
+    fresh = {p for (at, _), p in seen.items() if at > now - HOUR}
+    done = landed(now, [r for r in places if os.path.basename(r) in fresh], mine)
+    return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread, done
+
+
+def landed(now, places, mine):
+    """What came to the main branch in the last hour, as [second, project, title], the newest first. Papers and chores are left out."""
+    out = {}
+    for r in places:
+        own = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}
+        log = next((o for o in (git(r, "log", b, "--first-parent", f"--since=@{now - HOUR}", f"--until=@{now}", "--format=%ct%x1f%ae%x1f%s") for b in ("main", "master")) if o is not None), "")
+        for line in filter(None, log.split("\n")):
+            at, who, title = line.split("\x1f", 2)
+            if who in own and not re.match(r"(docs|chore|test|style|ci|build|refactor)[(:!]", title):
+                name = os.path.basename(r)
+                out.setdefault(title, [int(at), SHOWN.get(name, name), re.sub(r"^(Merge[^:]*|feat(\(\S+\))?!?|fix(\(\S+\))?!?): ", "", title)])
+    return sorted(out.values(), reverse=True)
 
 
 def turns(now, awake):
@@ -112,6 +128,19 @@ def turns(now, awake):
         # A turn that a restart of ph cut has no end in the log.
         out.append((p, s, now if awake is None or p in awake else max(s, restart)))
     return [x for x in out if x[0] != "phantom" and x[2] > x[1]], errors
+
+
+def waits():
+    """Who waits for you and who did, as (session, from, to or None, what for), from ph. Never what they asked. None if ph does not say."""
+    kept = os.environ.get("METRICS_WAITS")
+    ask = lambda *how: json.loads(subprocess.run(["ph", "waiting", *how, "--json"], capture_output=True, text=True, timeout=10).stdout)
+    what = lambda r: {"permission": "a permission", "hangs": "it hangs"}.get(r["kind"], "a question")
+    try:
+        rows = read(kept) if kept else {"open": ask(), "past": ask("--history")}
+        there = lambda r: r["group"] == "holds" and r["pane"] not in ("", "phantom")
+        return [(r["pane"], r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(r["pane"], r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
+    except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
+        return None
 
 
 def sessions_now():
@@ -152,11 +181,18 @@ def look(now, live):
     clock = lambda t: time.strftime("%H:%M", time.localtime(t))
 
     try:
-        made, out["unread"] = commits(now, min([yesterday - HOUR, *back]))
+        made, out["unread"], out["landed"] = commits(now, min([yesterday - HOUR, *back]))
     except OSError as e:
         made = None
         out |= {"word": "Unknown", "why": str(e)}
     ls = sessions_now() if live else None
+    asked = waits()
+    if live and asked is not None:  # the longest first, and each session once
+        longest = {}
+        for who, since, left, kind in sorted(asked, key=lambda a: a[1]):
+            if left is None:
+                longest.setdefault(who, [who, since, kind])
+        out["waits"] = list(longest.values())
     try:
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
     except OSError as e:
@@ -175,12 +211,18 @@ def look(now, live):
             "today": so_far, "by_midnight": round(so_far + last * (today + DAY - now) / HOUR), "fixes": sum(c[2] for c in hour),
             "pace": [n(t - HOUR, t) for t in range(today, now + 1, 900)] + [last], "pace_ends": (now - today) / 900,
             "pace_yesterday": [n(t - HOUR, t) for t in range(yesterday, today + 1, 900)],
-            "projects": collections.Counter(c[1] for c in hour).most_common(6),
         }
+        by, was = collections.Counter(c[1] for c in hour), collections.Counter(c[1] for c in made if now - DAY - HOUR < c[0] <= now - DAY)
+        out["projects"] = sorted(([p, by[p], was[p]] for p in by | was), key=lambda p: (-p[1], -p[2], p[0]))[:12]
     if work is not None:
         spent = lambda a, b: sum(max(0, min(e, b) - max(s, a)) for _, s, e in work) / (b - a)
         out["sessions"], needed = round(spent(now - HOUR, now), 1), target / s["usual"]
         busy = sum(e >= now for _, _, e in work)
+        out["needed"] = round(needed, 1)
+        day = [*range(today, now + 1, 900), now]
+        out["at_work"] = [round(spent(t - 900, t), 1) for t in day]
+        if asked is not None:
+            out["waiting"] = [len({a[0] for a in asked if a[1] <= t < (a[2] or now + 1)}) for t in day]
         if made is not None:
             out["each"] = round(last / out["sessions"]) if out["sessions"] >= 0.5 else None
             if not busy:
@@ -196,8 +238,9 @@ def look(now, live):
                 out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
             if ls and out["cause"] != "Nothing":
                 own = [p for p in ls if p["level"] in ("coordinator", "worker")]
-                asks, rests = sum(p["state"] == "blocked" for p in own), sum(p["state"] in ("idle", "done") for p in own)
-                out["cause_lines"].append(f"{asks} {'waits' if asks == 1 else 'wait'} for you, {rests} {'has' if rests == 1 else 'have'} no work")
+                who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
+                asks, free = len(who), sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)
+                out["cause_lines"].append(f"{asks} {'waits' if asks == 1 else 'wait'} for you, {free} {'has' if free == 1 else 'have'} no work")
         # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
         if made is not None and not out["unread"]:
             for d in back:
