@@ -1,6 +1,8 @@
 #!/bin/sh
 # How your coding agents do now, in this terminal. q ends it.
 #   now         live
+#   now floor   as a screen of the Phactory Floor: Backspace leads back to it
+#   now can     whether all that it needs is there, by its exit code
 #   now demo    with made-up numbers, all keys work
 #   now demo test ground < COMMANDS    plays commands without a screen, for pictures
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,7 +14,9 @@ fi
 # The 2D engine: from E2D, or on the PATH, or built in a folder beside this repository, also when this is a worktree of it.
 beside=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$here/.git")")/..
 for engine in "$E2D" "$(command -v e2d)" "$beside"/phantom-engine/tmp/target/release/e2d "$beside"/engine-2d/tmp/target/release/e2d; do
-  [ -x "$engine" ] && exec "$engine" $test "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
+  [ -x "$engine" ] && [ "$1" = can ] && command -v python3 >/dev/null && exit 0
+  [ -x "$engine" ] && [ "$1" != can ] && exec "$engine" $test "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
 done
+[ "$1" = can ] && exit 1
 echo "The 2D engine e2d is not here. README.md says how to get it." >&2
 exit 1
