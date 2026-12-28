@@ -3,7 +3,7 @@
 
   checks/speed.py    over 100 ms is wrong. A busy Mac makes it slower, so the load stands beside it
 """
-import fcntl, os, pty, select, struct, subprocess, sys, termios, time
+import base64, fcntl, os, pty, re, select, struct, subprocess, sys, termios, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 subprocess.run([ROOT + "/docs/demo.py"], check=True)
@@ -21,8 +21,12 @@ if pid == 0:
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 47, 38, 608, 1551))
 
 
+kept, taken = b"", None
+
+
 def heard(seconds, until=None):
     """What comes in that time, answering as a terminal does. Gives the moment of the first picture."""
+    global kept, taken
     end, first = time.perf_counter() + seconds, None
     while time.perf_counter() < end:
         if not select.select([fd], [], [], 0.002)[0]:
@@ -32,6 +36,16 @@ def heard(seconds, until=None):
             os.write(fd, b"\x1b[6;33;16t")
         if b"\x1b[c" in got:
             os.write(fd, b"\x1b_Gi=1;OK\x1b\\\x1b[?62c")
+        # A terminal reads the file of each picture, and the engine waits for that.
+        kept = (kept + got)[-6000:]
+        for name in re.findall(rb"\x1b_G[^;\x1b]*a=T[^;\x1b]*;([^\x1b]+)\x1b\\", kept):
+            if name != taken:
+                taken = name
+                try:
+                    with open(base64.b64decode(name), "rb", 0) as f:
+                        f.read(1)
+                except OSError:
+                    pass
         if b"a=T" in got and first is None:
             first = time.perf_counter()
             if until:
