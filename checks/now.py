@@ -134,6 +134,57 @@ check("sessions at work over the day, and how many are needed", (d["at_work"][-4
 os.remove(BOX + "/waits.json")
 check("without a word from ph on who waits, there is no such line", "waiting" in count(), False)
 
+# The target that was set, and the hours of rest. 240 a day are 10 an hour.
+def targets(*held):
+    with open(BOX + "/data/targets.json", "w") as f:
+        json.dump(held, f)
+
+
+world(9, turns=busy(1))
+targets([NOW - 60, 480, None])
+d, was = count(), count("--at", str(NOW - 61))
+check("a new target changes the word from then on", (d["word"], d["target_day"], d["target_hour"]), ("Behind", 480, 20))
+check("and not before", (was["word"], was["target_day"], was["target_hour"]), ("Nearly", 240, 10))
+world(10, turns=busy(1))
+targets([0, 240, [2, 6]])
+d = count()
+check("with four hours of rest the other twenty need more", (d["word"], d["target_hour"], d["by_midnight"]), ("Nearly", 12, 100))
+targets([0, 240, [22, 6]])
+d = count()
+check("a rest over midnight", (d["target_hour"], d["by_midnight"]), (15, 80))
+world(0, turns=busy(1))
+targets([0, 240, [14, 16]])
+d = count()
+check("a rest is not judged", (d["word"], d["cause"], d["cause_lines"][0]), ("Resting", "Nothing", "your hours of rest, until 16:00"))
+targets([0, 240, [12, 14]])
+check("half an hour after the rest half of it is needed", (count("--at", str(NOW - 1800))["word"], count("--at", str(NOW - 1800))["target_hour"]), ("Stopped", 5))
+
+
+def ask(*words):
+    r = subprocess.run([sys.executable, ROOT + "/count.py", "--target", *words], capture_output=True, text=True, env={**os.environ, "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf"})
+    return r.stderr.strip()
+
+
+world(0)
+count()
+for words, says in ((["0"], "from 1 to 100,000 commits a day"), (["300", "2"], "a rest needs two hours, from and to"), (["300", "2", "2"], "a rest cannot begin and end at the same hour"), (["300", "2", "25"], "an hour is from 0 to 24"), (["many"], "only whole numbers")):
+    check("refused: " + " ".join(words), (ask(*words), os.path.exists(BOX + "/data/targets.json")), (says, False))
+said = [ask("240"), os.path.exists(BOX + "/data/targets.json"), ask("300", "2", "6"), ask("300", "2", "6"), ask("240")]
+with open(BOX + "/data/targets.json") as f:
+    held = json.load(f)
+check("each change is kept once, and the same again is none", (said, [h[1:] for h in held]), (["", False, "", "", ""], [[300, [2, 6]], [240, None]]))
+with open(BOX + "/data/targets.json", "w") as f:
+    f.write("[[")
+check("a broken list of targets is not written over", ("cannot be read" in ask("300"), os.path.getsize(BOX + "/data/targets.json")), (True, 2))
+
+# Back in time: 24 hours in one reading are the same as each by itself
+world(6, before=11, yesterday=4, turns=[("a", NOW - 9000, NOW - 5000), ("b", NOW - 12000, None), ("c", NOW - 80000, NOW - 70000)], errors=[NOW - 9500])
+targets([NOW - 5400, 480, [3, 5]])
+waiting([("a", NOW - 900, "needs", "idle")], [("b", NOW - 9000, NOW - 3000)])
+hours = count("--hours", str(NOW))
+check("an earlier hour is what the counting gives for that second", [i for i in range(24) if hours[i] != count("--at", str(NOW - i * 3600))], [])
+check("the hours differ, and who waited then", ([h["last"] for h in hours[:3]], [[w[0] for w in h["waits"]] for h in hours[:3]]), ([6, 11, 0], [["a"], ["b"], ["b"]]))
+
 # What cannot be read is said
 world(5, turns=busy(1))
 os.remove(BOX + "/ph/log.jsonl")
@@ -161,6 +212,7 @@ with open(BOX + "/ph/log.jsonl", "w") as f:
 with open(BOX + "/ls.json", "w") as f:
     json.dump([{"pane": p, "state": s, "level": l} for p, s, l in (("a", "working", "worker"), ("cut", "idle", "worker"), ("b", "blocked", "coordinator"), ("shell", "idle", ""))], f)
 waiting([("b", now - 50, "needs", "blocked"), ("b", now - 90, "permission", "blocked"), ("shut", now - 99, "needs", "gone")])
+targets([now - 5, 480, None])
 check("counting prints nothing", count("live", METRICS_LS=BOX + "/ls.json"), None)
 with open(BOX + "/data/now.json") as f:
     d = json.load(f)
@@ -170,6 +222,7 @@ kept = sorted(os.listdir(BOX + "/data/days"))
 check("seven finished days are kept, and not today", (len(kept), time.strftime("%Y-%m-%d.json") in kept), (7, False))
 with open(f"{BOX}/data/days/{kept[-1]}") as f:
     day = json.load(f)
+check("today has the new target, and yesterday keeps its own", (d["target_day"], day["target"]), (480, 240))
 check("yesterday has its commits and its target", ([c[1:] for c in day["commits"]], day["target"], len(day["sessions"])), ([["days", False], ["days", True]], 240, 24))
 before = os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns
 count("live", METRICS_LS=BOX + "/ls.json")
