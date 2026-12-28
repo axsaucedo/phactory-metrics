@@ -15,6 +15,7 @@ fi
 beside=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$here/.git")")/..
 for engine in "$E2D" "$(command -v e2d)" "$beside"/phantom-engine/tmp/target/release/e2d "$beside"/engine-2d/tmp/target/release/e2d; do
   [ -x "$engine" ] && [ "$1" = can ] && command -v python3 >/dev/null && exit 0
+  [ -x "$engine" ] && [ "$1" = floor ] && "$engine" page 2>/dev/null | grep -q "stage.typing" && set -- "$@" typing
   [ -x "$engine" ] && [ "$1" != can ] && exec "$engine" $test "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"
 done
 [ "$1" = can ] && exit 1

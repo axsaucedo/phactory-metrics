@@ -108,7 +108,7 @@ for kind in ("day", "week", "month"):
         got = json.loads(r.stdout) if r.returncode == 0 else {"charts": [None], "areas": []}
         check(f"the {kind} as a picture of {size}, all parts of it", (len(got["charts"]), None in got["charts"], len(got["areas"]) > 7), (8, False, True))
 words = subprocess.run([sys.executable, ROOT + "/report.py", "day", "1"], capture_output=True, text=True, env=env).stdout
-check("letters into a file", ("The day" in words, str(made(1)) in words, "\x1b" in words), (True, True, False))
+check("letters into a file", (time.strftime("%A", time.localtime(midnight(1))) in words, str(made(1)) in words, "\x1b" in words), (True, True, False))
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
