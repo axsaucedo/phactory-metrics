@@ -1,0 +1,14 @@
+size 65x47
+wait 300
+shot now.png
+hints
+size 42x47
+wait 300
+shot narrow.png
+hints
+size 65x30
+wait 300
+shot low.png
+size 160x50
+wait 300
+shot wide.png
