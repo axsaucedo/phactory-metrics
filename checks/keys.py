@@ -66,6 +66,12 @@ os.chmod(BOX + "/bin/python3", 0o755), os.chmod(BOX + "/bin/ph", 0o755)
 subprocess.run(["git", "init", "-q", BOX + "/work/one"], env=env, check=True)
 subprocess.run(["git", "-C", BOX + "/work/one", "commit", "-q", "--allow-empty", "-m", "feat: a thing"], env=env, check=True)
 
+def behind():
+    """What this check started and nobody ended: a screen with its numbers, or a count whose screen has gone. Another check may run beside it."""
+    all_ = [l.split(None, 2) for l in subprocess.run(["ps", "-axo", "pid,ppid,args"], capture_output=True, text=True).stdout.split("\n") if ROOT + "/" in l]
+    return [a for _, parent, a in all_ if ("now.js" in a and BOX in a) or ("count.py" in a and parent == "1")]
+
+
 daemon = subprocess.Popen([PH, "daemon", SOCK, BOX + "/ph/layout.json", BOX + "/ph/log.jsonl"], env=env, cwd=BOX, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     until("a ph of its own", lambda: os.path.exists(SOCK))
@@ -153,8 +159,7 @@ try:
     ph("send", "floor", "q")
     until("q leads back too", ended, 5)
     time.sleep(1)
-    left = subprocess.run(["ps", "-axo", "args"], capture_output=True, text=True).stdout
-    until("and leaves nothing behind that counts", lambda: not [l for l in left.split("\n") if ROOT in l and ("count.py" in l or "now.js" in l)], 1)
+    until("and leaves nothing behind that counts", lambda: not behind(), 3)
     far = tempfile.mkdtemp()  # outside of this repository, where nothing stands beside it
     shutil.copy(ROOT + "/now", far + "/now")
     alone = lambda what: subprocess.run([far + "/now", what], env={"PATH": "/usr/bin:/bin", "HOME": far}, capture_output=True, text=True, cwd=far)
