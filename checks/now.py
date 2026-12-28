@@ -63,7 +63,7 @@ def count(*args, **env):
     with open(BOX + "/gitconfig", "w") as f:
         f.write(f"[user]\n\temail = {ME}\n")
     with open(BOX + "/settings.conf", "w") as f:
-        f.write("# made up\ntarget = 240\nusual = 5\n")  # 10 an hour, so 2 sessions are needed
+        f.write("# made up\ntarget = 240\nusual = 5\ncopies = carried\n")  # 10 an hour, so 2 sessions are needed
     env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
            "GIT_CONFIG_GLOBAL": BOX + "/gitconfig", **env}
     r = subprocess.run([sys.executable, ROOT + "/count.py", *(args or ["--at", str(NOW)])], capture_output=True, text=True, env=env)
@@ -112,14 +112,14 @@ check("the phantom does not count as a session at work", count()["cause"], "Nobo
 # What is counted
 world(5, turns=busy(1))
 repository("other", some(3, NOW, "feat: by another"), OTHER)
-repository("publish/one", some(3, NOW, "feat: a thing"))
+repository("carried/one", some(3, NOW, "feat: a thing"))
 repository("tmp/trial", some(4, NOW, "test: made up"))
 d = count()
 check("a copy counts once, a stranger and a trial not at all", (d["last"], d["projects"]), (5, [["one", 5, 0]]))
 os.remove(BOX + "/data/repositories.json")
-repository("publish/carried", [(NOW - 20, "feat: a thing 0 " + str(NOW)), (NOW - 10, "feat: made only there")])
+repository("carried/late", [(NOW - 20, "feat: a thing 0 " + str(NOW)), (NOW - 10, "feat: made only there")])
 check("what is carried over later counts once, by its title", count()["last"], 6)
-shutil.rmtree(BOX + "/work/publish/carried")
+shutil.rmtree(BOX + "/work/carried/late")
 with open(BOX + "/data/me", "w") as f:
     f.write(OTHER + "\n")
 check("a further address of yours counts", count()["last"], 8)

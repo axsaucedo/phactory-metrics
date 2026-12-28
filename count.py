@@ -73,8 +73,8 @@ def repositories(now, days=8):
         if ".git" in folders:
             found.append(folder)
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
-    # A copy made for publishing has the same commits, and the project itself is to give them its name.
-    found.sort(key=lambda r: ("/publish/" in r, r))
+    # A copy has the same commits, and the project itself is to give them its name.
+    found.sort(key=lambda r: (is_copy(r), r))
     active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - days * DAY}", "--format=%h") != ""]
     if days == 8:
         save(DATA + "/repositories.json", {"at": clock(), "work": WORK, "active": active})
@@ -96,11 +96,12 @@ def commits(now, since, hour, days=8):
             unread.append(os.path.basename(r))
             continue
         own = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}
+        copy = is_copy(r)
         for line in filter(None, out.split("\n")):
             at, who, title = line.split("\x1f", 2)
             if who in own and since <= int(at) <= now:
-                # What stands in a second copy has the same title, some time later.
-                if "/publish/" in r and titles.get(title, r) != r:
+                # What was carried over to a copy has the same title, some time later.
+                if copy and titles.get(title, r) != r:
                     continue
                 titles.setdefault(title, r)
                 seen.setdefault((int(at), title), os.path.basename(r))
@@ -257,7 +258,13 @@ def settings():
     """From settings.conf, and over it what is set for this Mac alone in data/settings.conf."""
     with open(os.environ.get("METRICS_SETTINGS", HERE + "/settings.conf")) as f:
         both = [*f, *lines("settings.conf")]
-    return {k.strip(): int(v) for k, v in (l.split("=") for l in both if "=" in l and not l.startswith("#"))}
+    return {k.strip(): int(v) if v.strip().isdigit() else v.strip() for k, v in (l.split("=") for l in both if "=" in l and not l.startswith("#"))}
+
+
+def is_copy(r):
+    """Whether a repository lies in the folder that copies names, where work of others here is only carried over to."""
+    name = settings().get("copies")
+    return bool(name) and f"/{name}/" in r
 
 
 def target_at(t, s):
