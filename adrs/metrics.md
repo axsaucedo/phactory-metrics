@@ -38,7 +38,7 @@ Commits followed the number of sessions at work closely when it was measured. So
 
 ## 4. A program of its own, and a screen of the Phactory Floor
 
-It runs alone in any pane, and the Floor, a plugin of ph, opens it as one of its screens. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
+It runs alone in any pane, and the Floor opens it as one of its screens: it lends its pane to `now floor`, and has it back when that ends. Backspace goes one step back, and from the first screen to the Floor. What `d`, `w` and `m` do stands at the foot, since `w` and `m` are the work and the map on the Floor. However many screens are open, there is one count a minute. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
 
 It reads git and ph's log once a minute. There is no server and no database: Grafana would need both, and by itself it knows no git and no waiting. The gauge and the screen are drawn with the 2D engine, and the reports by a charts library of their own.
 

@@ -36,9 +36,12 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 | left, right, Home | an hour back, an hour on, and now |
 | Enter | who waits for you, and Enter again goes there |
 | `d` `w` `m` | the report for a day, a week, a month. Left and right go to earlier and later ones, Escape goes back |
+| Backspace | one step back |
 | `q` | ends it |
 
 The pointer on a bar of a report shows its numbers. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, or as letters into a file.
+
+In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The Floor finds it in a folder beside its own.
 
 ## What it reads, and what not
 
@@ -61,7 +64,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 - `checks/now.py`: 52 checks of the words, the causes, the target, hours of rest and earlier hours.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/keys.py`: 15 checks. It plays the keys in a phactory of its own, and needs `ph`.
+- `checks/keys.py`: 25 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
 `make look` makes pictures in six sizes, for the eye. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 

@@ -3,7 +3,7 @@
 
   checks/keys.py    in tmp/keys. The ph that is in use is not touched, and what is started here is ended by its process id.
 """
-import json, os, shutil, signal, socket, subprocess, sys, time
+import json, os, shutil, signal, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX, SOCK, PH = ROOT + "/tmp/keys", f"/tmp/metrics-{os.getpid()}.s", shutil.which("ph")
@@ -109,6 +109,54 @@ try:
     until("Escape goes back to now and does not end it", lambda: panes()["now"]["exit"] == "", 2)
     ph("send", "now", "q")
     until("q ends it", lambda: "now" not in panes() or panes()["now"]["exit"] != "", 5)
+    # As a screen of the Phactory Floor: lent its pane, and back in it afterwards
+    def lent():
+        """A shell that lends its pane to the screen, and says how it ended."""
+        ph("new", "-n", "floor", "/bin/sh", "-c", f"{ROOT}/now floor; echo it ended with $?; read x")
+        ph("focus", "floor")
+        time.sleep(3)
+
+    ended = lambda: "it ended with 0" in ph("read", "floor")
+    counts = lambda: len([l for l in calls().split("\n") if l.endswith("count.py")])
+    lent()
+    n = calls().count("report.py day 0")
+    ph("send", "floor", "d")
+    until("on the Floor d is the day", lambda: calls().count("report.py day 0") > n, 10)
+    time.sleep(2)
+    ph("send", "floor", "--key", "Backspace")
+    time.sleep(1)
+    until("Backspace goes from the report to now", lambda: not ended(), 1)
+    ph("send", "floor", "--key", "Left")
+    time.sleep(3)
+    ph("send", "floor", "--key", "Backspace")
+    time.sleep(1)
+    until("and from an earlier hour to now", lambda: not ended(), 1)
+    ph("send", "floor", "--key", "Backspace")
+    until("and from now back to the Floor, with 0", ended, 5)
+    ph("close", "floor")
+    time.sleep(1)
+    lent()
+    ph("send", "floor", "--key", "Enter"), ph("send", "floor", "--key", "Down"), ph("send", "floor", "--key", "Enter")
+    until("Enter goes to a session that waits, and the Floor is there again", lambda: panes()["other"]["focused"] and ended(), 10)
+    ph("close", "floor")
+    time.sleep(1)
+    # One count a minute, however many are open: the numbers are fresh, so a second screen makes none.
+    count_now = subprocess.run([sys.executable, ROOT + "/count.py"], env=env).returncode
+    n = counts()
+    lent()
+    until("a second screen does not count again", lambda: count_now == 0 and counts() == n, 1)
+    ph("send", "floor", "q")
+    until("q leads back too", ended, 5)
+    time.sleep(1)
+    left = subprocess.run(["ps", "-axo", "args"], capture_output=True, text=True).stdout
+    until("and leaves nothing behind that counts", lambda: not [l for l in left.split("\n") if ROOT in l and ("count.py" in l or "now.js" in l)], 1)
+    far = tempfile.mkdtemp()  # outside of this repository, where nothing stands beside it
+    shutil.copy(ROOT + "/now", far + "/now")
+    alone = lambda what: subprocess.run([far + "/now", what], env={"PATH": "/usr/bin:/bin", "HOME": far}, capture_output=True, text=True, cwd=far)
+    until("now can says yes here", lambda: subprocess.run([ROOT + "/now", "can"], env=env).returncode == 0, 1)
+    without = alone("can"), alone("floor")
+    until("without the engine it says no, and floor one line", lambda: [r.returncode for r in without] == [1, 1] and without[0].stderr == "" and without[1].stderr.count("\n") == 1, 1)
+    shutil.rmtree(far)
 finally:
     daemon.send_signal(signal.SIGTERM)
     try:
