@@ -94,7 +94,7 @@ def page(kind, back, now, wide=False):
         spans = [date(i, "%A %-d %B") for i in order]
         values, fixes = [len(d["commits"]) for d in these], [sum(c[2] for c in d["commits"]) for d in these]
         earlier, rest = [len(d["commits"]) for d in before] if before else None, []
-        target, name = [d["target"] for d in these], f"target {these[-1]['target']:,}"
+        target, name = [d["target"] for d in these], "target" if len({d["target"] for d in these}) > 1 else f"target {these[-1]['target']:,}"
         passed = [(now - today) / count.HOUR if live and k == span - 1 else 24 for k in range(span)]
         sessions = [None if d["sessions"] is None else round(sum(d["sessions"][:-1] + [d["sessions"][-1] * min(1, passed[k] % 1 or 1)]) / passed[k], 1) if d["sessions"] else 0 for k, d in enumerate(these)]
         note, place = f"{date(order[0])} to {date(order[-1])}", span - 1

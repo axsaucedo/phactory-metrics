@@ -73,7 +73,7 @@ waits = [wait("harbour", 96, "needs"), wait("tide-table", 41, "needs"), wait("fo
 past = [{"pane": who, "since": midnight(i) + a, "left": midnight(i) + a + dice.randrange(120, 5400), "kind": "needs", "group": "holds"}
         for i in range(DAYS - 9) for a in (dice.randrange(28800, 43200) for _ in range(9)) for who in [dice.choice(SESSIONS)[0]]]
 at_work = {who for who, _ in SESSIONS if [r["state"] for t, r in sorted(log, key=lambda r: r[0]) if r.get("pane") == who][-1:] == ["working"]}
-files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3000\nusual = 15\n",
+files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\n",
          "ph/log.jsonl": "".join(json.dumps({"t": t * 1000, **r}) + "\n" for t, r in sorted(log, key=lambda r: r[0])),
          "waits.json": json.dumps({"open": waits, "past": past}),
          "ls.json": json.dumps([{"pane": who, "level": "coordinator" if who == p else "worker", "parent": "phantom" if who == p else p, "project": f"{BOX}/work/{p}",

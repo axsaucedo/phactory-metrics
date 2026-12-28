@@ -160,6 +160,13 @@ targets([0, 240, [12, 14]])
 check("half an hour after the rest half of it is needed", (count("--at", str(NOW - 1800))["word"], count("--at", str(NOW - 1800))["target_hour"]), ("Stopped", 5))
 
 
+world(10, turns=busy(1))
+with open(BOX + "/data/settings.conf", "w") as f:
+    f.write("target = 480\n")
+d = count()
+check("what is set in data goes over settings.conf, line by line", (d["target_day"], d["usual"]), (480, 5))
+
+
 def ask(*words):
     r = subprocess.run([sys.executable, ROOT + "/count.py", "--target", *words], capture_output=True, text=True, env={**os.environ, "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf"})
     return r.stderr.strip()

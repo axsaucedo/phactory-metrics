@@ -46,7 +46,7 @@ Of commits the time, the address and the title. Of sessions only times, states a
 
 Only commits with your own addresses count: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
 
-[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line.
+[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line.
 
 ## What is missing
 
@@ -59,8 +59,8 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 51 checks of the words, the causes, the target, hours of rest and earlier hours.
-- `checks/report.py`: 25 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
+- `checks/now.py`: 52 checks of the words, the causes, the target, hours of rest and earlier hours.
+- `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/keys.py`: 15 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
 `make look` makes pictures in six sizes, for the eye. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
