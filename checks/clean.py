@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 import count
 
 # Those that this one stands on are named on purpose, and so is the account in their public addresses.
-NAMED = {"ph", "phactory", "axsaucedo", "engine-2d", "terminal-charts", os.path.basename(count.HERE)}
+NAMED = {"ph", "phactory", "axsaucedo", "engine-2d", "terminal-charts", "phactory-metrics", "phantom-engine", "phantom-charts", os.path.basename(count.HERE)}
 sh = lambda *a: subprocess.run(["git", "-C", count.HERE, *a], capture_output=True, text=True, errors="replace").stdout
 known = (count.read(count.DATA + "/repositories.json") or {"active": []})["active"]
 if not known:
