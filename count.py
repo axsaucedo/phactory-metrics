@@ -32,7 +32,7 @@ PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
-FORM = 3  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+FORM = 4  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def clock():
@@ -89,7 +89,7 @@ def owner():
 
 def commits(now, since, hour, days=8):
     """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
-    seen, unread, places, mine = {}, [], repositories(now, days), owner()
+    seen, unread, places, mine, titles = {}, [], repositories(now, days), owner(), {}
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
         out = git(r, "log", "--all", f"--since=@{since - DAY}", "--format=%at%x1f%ae%x1f%s")
         if out is None:
@@ -99,6 +99,10 @@ def commits(now, since, hour, days=8):
         for line in filter(None, out.split("\n")):
             at, who, title = line.split("\x1f", 2)
             if who in own and since <= int(at) <= now:
+                # What stands in a second copy has the same title, some time later.
+                if "/publish/" in r and titles.get(title, r) != r:
+                    continue
+                titles.setdefault(title, r)
                 seen.setdefault((int(at), title), os.path.basename(r))
     if places and len(unread) == len(places):
         raise OSError("git could not be read")
@@ -400,6 +404,9 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if ls else ""
         wrong = sum(now - HOUR < e <= now for e in errors)
         out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
+    # The same in one line
+    out["short"] = {"Nobody works": out["cause_lines"][0], "Too few sessions at work": f"{out['sessions']}, about {needed:.0f} needed", "Each session is slow": f"{out['each']} an hour, usually {s['usual']}",
+                    "Nothing": f"rest until {rest[1]:02}:00" if resting else f"{out['sessions']} sessions at work"}[out["cause"]]
     if out["cause"] != "Nothing":
         if ls:
             own = [p for p in ls if p["level"] in ("coordinator", "worker")]
