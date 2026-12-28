@@ -7,10 +7,11 @@
 
 Each finished day is read from data/days. What is missing there is counted once, which takes some seconds.
 """
-import collections, json, os, statistics, subprocess, sys, time
+import collections, json, os, shutil, statistics, subprocess, sys, time
 import count
 
-CHARTS = os.environ.get("CHARTS", os.path.expanduser("~/code/terminal-charts/target/release/charts"))
+# From CHARTS, or on the PATH, or built in a folder beside this one.
+CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or count.BESIDE + "/terminal-charts/target/release/charts"
 SPAN = {"day": 1, "week": 7, "month": 30}
 KEPT = 37  # days: a month, and the week before it
 

@@ -153,7 +153,7 @@ function draw() {
   const order = { 1: [["gauge", "cause", "waits", "pace", "tiles", "projects", "sessions", "landed"]], 2: [["gauge", "cause", "tiles", "projects"], ["waits", "pace", "sessions", "landed"]], 3: [["gauge", "cause", "tiles", "projects"], ["pace", "sessions"], ["waits", "landed"]] }[cols];
   const parts = { 1: [1], 2: [0.46, 0.54], 3: [0.295, 0.385, 0.32] }[cols], room = W - 32 - (cols - 1) * 14; let x = 16;
   order.forEach((names, i) => { column(names.map(n => P[n]), x, room * parts[i], 56, H - 44); x += room * parts[i] + 14; });
-  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (back ? "← → an hour   Home now   q ends" : "d w m report   t target   ← back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
+  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (back ? "← → an hour   Home now   q ends" : kept ? "made-up numbers   q ends" : "d w m report   t target   ← back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
   if (form) targetCard(W, H); else if (picked != null) waitCard(W, H);
   show();
 }
@@ -265,7 +265,7 @@ draw(); onFile(source, take); on("resize", () => { draw(); if (rep) open(rep.kin
 if (!kept) { count(); setInterval(count, 60000); }
 on("key", e => {
   const k = e.key; if (form) return typed(e); if (picked != null) return choose(k);
-  if (k == "q") quit(0); else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape") go(0);
+  if (k == "q") quit(0); else if (kept) return; else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape") go(0);
   else if (k == "ArrowLeft" || k == "h") go(back + 1); else if (k == "ArrowRight" || k == "l") go(back - 1); else if (k == "Home") go(0);
   else if (k == "t" && live) { form = { at: 0, fields: [String(live.target_day), ...(live.rest ?? ["", ""]).map(String)], fresh: [true, true, true], wrong: "" }; draw(); }
   else if (k == "Enter" && live) { picked = live.waits?.[0]?.[0] ?? ""; draw(); }
