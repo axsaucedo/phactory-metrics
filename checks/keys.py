@@ -95,6 +95,18 @@ try:
     ph("send", "now", "--key", "Escape")
     time.sleep(1)
     until("Escape does not end it", lambda: "now" in panes(), 2)
+    for key, kind in (("d", "day 0"), ("w", "week 0"), ("m", "month 0")):
+        ph("send", "now", key)
+        until(f"{key} opens the {kind[:-2]}", lambda: f"report.py {kind} --png" in calls() and any(f.endswith(".png") for f in os.listdir(BOX + "/data/pictures")), 60)
+        time.sleep(2)
+    ph("send", "now", "w")
+    time.sleep(2)
+    ph("send", "now", "--key", "Left")
+    until("left goes to the week before", lambda: "report.py week 1 --png" in calls(), 10)
+    time.sleep(1)
+    ph("send", "now", "--key", "Escape")
+    time.sleep(1)
+    until("Escape goes back to now and does not end it", lambda: panes()["now"]["exit"] == "", 2)
     ph("send", "now", "q")
     until("q ends it", lambda: "now" not in panes() or panes()["now"]["exit"] != "", 5)
 finally:

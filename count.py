@@ -17,6 +17,7 @@ DATA = os.environ.get("METRICS_DATA", HERE + "/data")
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 SHOWN = {"agentic-multiplexer": "ph"}
 HOUR, DAY = 3600, 86400
+DAY_FORM = 2  # the same for the file of a finished day
 FORM = 3  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
@@ -41,9 +42,9 @@ def read(path):
         return None
 
 
-def repositories(now):
-    """Those with a commit in the 8 days before now. Looking through all folders takes seconds, so once an hour is enough."""
-    kept = read(DATA + "/repositories.json")
+def repositories(now, days=8):
+    """Those with a commit in so many days before now. Looking through all folders takes seconds, so once an hour is enough."""
+    kept = read(DATA + "/repositories.json") if days == 8 else None
     if kept and kept["work"] == WORK and 0 <= time.time() - kept["at"] < HOUR:
         return kept["active"]
     if not os.path.isdir(WORK):
@@ -55,18 +56,24 @@ def repositories(now):
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
     # A copy made for publishing has the same commits, and the project itself is to give them its name.
     found.sort(key=lambda r: ("/publish/" in r, r))
-    active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - 8 * DAY}", "--format=%h") != ""]
-    save(DATA + "/repositories.json", {"at": int(time.time()), "work": WORK, "active": active})
+    active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - days * DAY}", "--format=%h") != ""]
+    if days == 8:
+        save(DATA + "/repositories.json", {"at": int(time.time()), "work": WORK, "active": active})
     return active
 
 
-def commits(now, since, hour):
-    """Each commit of you once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
-    seen, unread, places = {}, [], repositories(now)
+def owner():
+    """The addresses that commit for you."""
     mine = (git(HERE, "config", "--global", "--get-all", "user.email") or "").split()
-    if os.path.exists(DATA + "/me"):  # further addresses of you, as the one that GitHub gives out
+    if os.path.exists(DATA + "/me"):  # further ones, as the one that GitHub gives out
         with open(DATA + "/me") as f:
             mine += f.read().split()
+    return mine
+
+
+def commits(now, since, hour, days=8):
+    """Each commit of you once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
+    seen, unread, places, mine = {}, [], repositories(now, days), owner()
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
         out = git(r, "log", "--all", f"--since=@{since - DAY}", "--format=%at%x1f%ae%x1f%s")
         if out is None:
@@ -96,6 +103,39 @@ def landed(now, since, places, mine):
                 name = os.path.basename(r)
                 out.setdefault(title, [int(at), SHOWN.get(name, name), re.sub(r"^(Merge[^:]*|feat(\(\S+\))?!?|fix(\(\S+\))?!?): ", "", title)])
     return sorted(out.values(), reverse=True)
+
+
+def to_main(a, b, places):
+    """What merges brought to the main branches from a to b, as (when, made, minutes on the way), each commit once.
+
+    Each repository is read once and its history walked here, since asking git about each merge takes minutes."""
+    out, mine = {}, owner()
+    for r in filter(os.path.isdir, places):
+        log = next((o for o in (git(r, "log", m, f"--since=@{a - 14 * DAY}", "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
+        all_, tip = {}, None
+        for line in filter(None, log.split("\n")):
+            h, parents, made, at, who, title = line.split("\x1f", 5)
+            all_[h], tip = (parents.split(), int(made), int(at), who, title), tip or h
+        if not any(len(x[0]) > 1 and a <= x[2] < b for x in all_.values()):
+            continue
+        own, line = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}, []
+        while tip in all_:
+            line.append(tip)
+            tip = (all_[tip][0] or [None])[0]
+        there = set()
+        for merge in reversed(line):
+            at, todo = all_[merge][2], all_[merge][0][1:]
+            there.add(merge)
+            while todo:
+                h = todo.pop()
+                if h in there or h not in all_:
+                    continue
+                there.add(h)
+                parents, made, _, who, title = all_[h]
+                todo += parents
+                if who in own and len(parents) < 2 and a <= at < b and made <= at:
+                    out.setdefault((made, title), (at, made, round((at - made) / 60, 1)))
+    return list(out.values())
 
 
 def turns(now, awake):
@@ -133,17 +173,47 @@ def turns(now, awake):
     return [x for x in out if x[0] != "phantom" and x[2] > x[1]], errors
 
 
-def waits():
-    """Who waits for you and who did, as (session, from, to or None, what for), from ph. Never what they asked. None if ph does not say."""
+def waited():
+    """What ph keeps of those who wait and waited, or None."""
     kept = os.environ.get("METRICS_WAITS")
     ask = lambda *how: json.loads(subprocess.run(["ph", "waiting", *how, "--json"], capture_output=True, text=True, timeout=10).stdout)
+    try:
+        return read(kept) if kept else {"open": ask(), "past": ask("--history")}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def waits(rows):
+    """Who waits for you and who did, as (session, from, to or None, what for). Never what they asked. None if ph does not say."""
     what = lambda r: {"permission": "a permission", "hangs": "it hangs"}.get(r["kind"], "a question")
     try:
-        rows = read(kept) if kept else {"open": ask(), "past": ask("--history")}
         there = lambda r: r["group"] == "holds" and r["pane"] not in ("", "phantom")
         return [(r["pane"], r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(r["pane"], r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
-    except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
+    except (TypeError, KeyError):
         return None
+
+
+def answers(rows, a, b):
+    """How many minutes each question and request for a permission from a to b waited, also of sessions that are closed since."""
+    return [round((r["left"] - r["since"]) / 60, 1) for r in (rows or {}).get("past", [])
+            if r["group"] == "holds" and r["kind"] in ("needs", "phantom", "permission") and r["left"] and a <= r["since"] < b and not r.get("how", "").startswith("held back")]
+
+
+def coordinators(rows, ls):
+    """The project of a session, by its coordinator: a function from a name to a project, or None for one without."""
+    past, ls = read(PH + "/sessions.json") or {}, {p["pane"]: p for p in ls or []}
+    ids = {r.get("who") or r["pane"]: (r.get("session") or {}).get("id") for r in (rows or {}).get("past", [])} | {n: p.get("session") for n, p in ls.items()}
+
+    def project(name):
+        for _ in range(9):
+            now, was = ls.get(name, {}), past.get(ids.get(name) or "", {})
+            if (now.get("level") or was.get("level")) == "coordinator":
+                where = os.path.basename(now.get("project") or "")
+                return SHOWN.get(where, where) if where and os.path.isdir(f"{now['project']}/.git") else SHOWN.get(name, name)
+            name = now.get("parent") or was.get("under")
+            if not name or name == "phantom":
+                return None
+    return project
 
 
 def sessions_now():
@@ -223,7 +293,7 @@ def look(moments, live=False):
     """How it was at each of these moments, the last one first, all from one reading."""
     s, now, first = settings(), moments[0], min(moments)
     today = midnight(now)
-    back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not os.path.exists(day_file(d))]
+    back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not kept_day(d)]
     made, unread, done, why = None, [], [], ""
     try:
         made, unread, done = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
@@ -234,16 +304,17 @@ def look(moments, live=False):
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
     except OSError as e:
         silent = f"ph's log cannot be read: {e.strerror or e}"
-    asked = waits()
+    rows = waited()
+    asked = waits(rows)
     out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) for t in moments]
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
-    if made is not None and work is not None and not unread:
-        for d in back:
-            end = midnight(d + DAY + HOUR)
-            day, rest = target_at(end - 1, s)
-            save(day_file(d), {"day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest,
-                               "commits": [c for c in made if d <= c[0] < end],
-                               "sessions": [round(spent(work, t, t + HOUR), 2) for t in range(d, end, HOUR)]})
+    if live and made is not None and work is not None:
+        # The way to main is read every five minutes, since it costs as much as all the rest.
+        kept, project = read(DATA + "/today.json") or {}, coordinators(rows, ls)
+        landings = None if not back and kept.get("form") == DAY_FORM and today < kept["ways_at"] > now - 300 else to_main(back[-1] if back else today, now + 1, repositories(now))
+        save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
+        for d in back if not unread else []:
+            save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
     return out
 
 
@@ -320,6 +391,30 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         elif out.get("waits"):
             out["cause_lines"].append(f"{len(out['waits'])} waited for you")
     return out
+
+
+def day_of(d, end, s, made, work, rows, project, landings, kept=None):
+    """One day, from its midnight d to end, which is now if it is not over. Without landings those of kept are taken."""
+    (day, rest), old = target_at(end - 1, s), read(day_file(d)) or {}
+    mine = [list(c) for c in made if d <= c[0] < end]
+    if len(old.get("commits", [])) > len(mine):  # history has been rewritten since
+        mine = old["commits"]
+    turns = [(p, max(b, d), min(e, end)) for p, b, e in work if e > d and b < end]
+    hours, active = collections.Counter(), set()
+    for p, b, e in turns:
+        hours[project(p) or ""] += (e - b) / HOUR
+        active.update(range(int(b - d) // 60, int(e - d - 0.001) // 60 + 1))  # each minute of the clock in which somebody worked
+    # Before ph's log begins, or where commits came and ph saw hardly a session, they worked outside of ph: not counted, and not none.
+    seen = bool(work) and end > min(b for _, b, _ in work) and len(mine) <= 100 * sum(hours.values())
+    return {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine,
+            "sessions": [round(spent(turns, t, min(t + HOUR, end)), 2) for t in range(d, end, HOUR)] if seen else None,
+            "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
+            "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
+
+
+def kept_day(d):
+    kept = read(day_file(d))
+    return kept if kept and kept.get("form") == DAY_FORM else None
 
 
 def day_file(d):

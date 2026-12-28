@@ -5,7 +5,7 @@ const INK = "#f1eaff", DIM = "#8f8aa3", CARD = "#a870ff12", EDGE = "#a870ff26", 
 const RED = "#ff5e87", PURPLE = "#a870ff", AMBER = "#ffb454", GREEN = "#2ee6a0", GREY = "#8f8aa3", BLUE = "#00b0ff";
 const LILAC = "#bbb5cc";
 const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY };
-const kept = args.find(a => a.endsWith(".json")), source = kept ?? (args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data") + "/now.json";
+const kept = args.find(a => a.endsWith(".json")), data = args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data", source = kept ?? data + "/now.json";
 stage.background = args.includes("ground") ? "#0d0718" : "#0d071800";
 
 const fade = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
@@ -27,6 +27,7 @@ const ago = s => { const m = Math.max(0, Math.round(s / 60)); return m < 60 ? m 
 // d is what is drawn: the live numbers, or those of an earlier hour. f: the size of the letters, larger where there is much room.
 let d = null, live = null, wrong = "", out = [], f = 22;
 let back = 0, from = 0, past = [], reading = false;  // so many hours back from the moment "from", and the hours that were read, the last one first
+let rep = null, under = null, turn = 0;                // the report that is shown, and the mark in it under the hand
 let form = null, picked = null;                       // what is typed after t, and the session chosen after Enter
 const bold = { fill: INK, fontWeight: 650 };
 const say = (s, x, y, o = {}) => out.push(text({ text: String(s), x, y, fontSize: f, fill: DIM, ...o }));
@@ -135,6 +136,7 @@ function column(parts, x, w, top, bottom) {
 function draw() {
   const W = stage.width, H = stage.height, cols = W >= 2000 ? 3 : W >= 1300 ? 2 : 1; out = []; f = cols == 3 ? 25 : 22;
   const show = () => { const old = stage.children.slice(); stage.add(...out); if (old.length) stage.remove(...old); };
+  if (rep) { drawReport(W, H); return show(); }
   say("Phactory Metrics", 20, 12, { fontSize: 26, fontWeight: 700, fill: INK });
   if (!d) { say(wrong || "Counting. The first time takes about 15 seconds.", 20, 64, { width: W - 32, fill: wrong ? RED : DIM }); return show(); }
   const old = !kept && Date.now() / 1000 - d.at > 180, known = d.last != null;
@@ -151,7 +153,7 @@ function draw() {
   const order = { 1: [["gauge", "cause", "waits", "pace", "tiles", "projects", "sessions", "landed"]], 2: [["gauge", "cause", "tiles", "projects"], ["waits", "pace", "sessions", "landed"]], 3: [["gauge", "cause", "tiles", "projects"], ["pace", "sessions"], ["waits", "landed"]] }[cols];
   const parts = { 1: [1], 2: [0.46, 0.54], 3: [0.295, 0.385, 0.32] }[cols], room = W - 32 - (cols - 1) * 14; let x = 16;
   order.forEach((names, i) => { column(names.map(n => P[n]), x, room * parts[i], 56, H - 44); x += room * parts[i] + 14; });
-  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (back ? "← → an hour   Home now   q ends" : "t target   ← an hour back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
+  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); say(note || (back ? "← → an hour   Home now   q ends" : "d w m report   t target   ← back   Enter who waits   q ends"), 20, H - 34, { fontSize: 20, fill: note ? RED : DIM, width: W - 32, maxLines: 1 });
   if (form) targetCard(W, H); else if (picked != null) waitCard(W, H);
   show();
 }
@@ -185,13 +187,47 @@ function waitCard(W, H) {
   say(all.length ? "↑ ↓ choose   Enter go there   Escape leave" : "Escape leave", x, y + rows * ROW() + f * 0.6, { fontSize: f - 2, width: w, maxLines: 1 });
 }
 
+// The report for a day, a week or a month: a picture by the charts library, and here what the hand and the keys do on it.
+const foot = 40;
+async function open(kind, back, quiet) {
+  const mine = ++turn, W = stage.width, H = stage.height, picture = data + "/pictures/" + Date.now() + ".png"; back = Math.max(0, back);
+  const before = rep?.picture ? { kind: rep.kind, back: rep.back } : {};
+  if (!quiet) { rep = { ...(rep ?? {}), kind, back, busy: true, wrong: "" }; under = null; draw(); }
+  try {
+    const got = JSON.parse(await run({ limit: 180000 }, "python3", here + "/report.py", kind, String(back), "--png", picture, W + "x" + (H - foot)));
+    if (mine == turn && rep) { rep = { kind, back, picture, areas: got.areas, W, H }; under = null; }
+  } catch (e) { if (mine == turn && rep) rep = { ...rep, ...before, busy: false, wrong: failed(e) }; }
+  draw();
+}
+function drawReport(W, H) {
+  if (rep.picture && rep.W == W && rep.H == H) out.push(image({ src: rep.picture, x: 0, y: 0, width: W, height: H - foot, alpha: rep.busy ? 0.35 : 1 }));
+  if (rep.busy) say("Reading the " + rep.kind + (rep.picture ? "" : ". The very first time it reads the last 37 days, up to a minute."), W / 2, H / 2 - f, { align: "center", fill: INK, fontSize: rep.picture ? f * 1.3 : f });
+  if (rep.wrong) say(rep.wrong, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 });
+  else say("d w m day, week, month   ← → earlier, later   Escape now   q ends", 20, H - 34, { fontSize: 20, width: W - 32, maxLines: 1 });
+  if (!under || rep.busy) return;
+  const m = under.mark, lines = [under.label, ...under.values.map(v => v.name.replace(/^(target|needed) [0-9,]+$/, "$1") + ": " + (v.value == null ? "not counted" : num(v.value)))], w = Math.max(...lines.map(s => textWidth(s, f, 650))) + 36, h = lines.length * f * 1.4 + 22;
+  if (m.width && m.height) out.push(rect({ x: m.x - 2, y: m.y - 2, width: m.width + 4, height: m.height + 4, radius: 7, fill: "#ffffff22", stroke: INK, strokeWidth: 2 })); else out.push(circle({ x: m.x, y: m.y, r: 9, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
+  const x = Math.max(8, Math.min(W - w - 8, m.x + m.width / 2 - w / 2)), y = m.y - h - 16 > 4 ? m.y - h - 16 : Math.min(H - h - 8, m.y + m.height + 16);
+  out.push(rect({ x, y, width: w, height: h, radius: 12, fill: "#1b1130f5", stroke: PURPLE, strokeWidth: 2 })); lines.forEach((s, i) => say(s, x + 18, y + 10 + i * f * 1.4, { fill: i ? LILAC : INK, fontWeight: i ? 400 : 650 }));
+}
+// Both where the terminal tells the moves of the hand and where it tells only clicks.
+function hand(e) {
+  if (!rep?.areas || rep.busy) return; const a = rep.areas.find(a => e.x >= a.x && e.x <= a.x + a.width && e.y >= a.y && e.y <= a.y + a.height) ?? null;
+  if (a != under) { under = a; draw(); }
+}
+function page(k) {
+  const go = { d: "day", w: "week", m: "month" }[k];
+  if (go) open(go, 0); else if (k == "ArrowLeft" || k == "h") open(rep.kind, rep.back + 1); else if (k == "ArrowRight" || k == "l") { if (rep.back) open(rep.kind, rep.back - 1); } else if (k == "Home") open(rep.kind, 0);
+  else if (k == "Escape" || k == "Backspace") { turn++; rep = under = null; draw(); }
+}
+
 const FORM = 3;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
 const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; draw(); } };
-const failed = e => String(e.message ?? e).trim().split("\n").pop();
+const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");
 async function count() {
   try { await run({ limit: 55000 }, "python3", here + "/count.py"); wrong = ""; } catch (e) { wrong = "Counting failed: " + failed(e); }
-  draw();
+  if (rep && !rep.back && !rep.busy && !under) open(rep.kind, 0, true); else draw();
 }
 // Reads 24 hours at a time, so only the first step back and each full day take some seconds.
 async function go(hours) {
@@ -225,11 +261,11 @@ async function choose(k) {
   else if (k == "Enter" && all.length) { const who = all[i][0]; picked = null; draw(); try { await run({ limit: 10000 }, "ph", "focus", who); } catch (e) { wrong = "Not gone there: " + failed(e); } }
   draw();
 }
-draw(); onFile(source, take); on("resize", draw);
+draw(); onFile(source, take); on("resize", () => { draw(); if (rep) open(rep.kind, rep.back); }); on("pointermove", hand); on("click", hand);
 if (!kept) { count(); setInterval(count, 60000); }
 on("key", e => {
   const k = e.key; if (form) return typed(e); if (picked != null) return choose(k);
-  if (k == "q") quit(0); else if (k == "Escape") go(0);
+  if (k == "q") quit(0); else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape") go(0);
   else if (k == "ArrowLeft" || k == "h") go(back + 1); else if (k == "ArrowRight" || k == "l") go(back - 1); else if (k == "Home") go(0);
   else if (k == "t" && live) { form = { at: 0, fields: [String(live.target_day), ...(live.rest ?? ["", ""]).map(String)], fresh: [true, true, true], wrong: "" }; draw(); }
   else if (k == "Enter" && live) { picked = live.waits?.[0]?.[0] ?? ""; draw(); }
