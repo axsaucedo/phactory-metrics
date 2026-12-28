@@ -3,6 +3,7 @@
 //   e2d now.js FILE         one file of numbers
 //   ground                  on a dark ground, for pictures
 //   floor                   as a screen of the Phactory Floor: Backspace leads back to it
+//   typing                  the engine shows the Floor's row of keys, and wants to know when letters are typed into a field
 //   data=FOLDER demo        with made-up numbers, whose clock stands still
 const INK = "#f1eaff", DIM = "#8f8aa3", CARD = "#a870ff12", EDGE = "#a870ff26", GRID = "#ffffff12";
 const RED = "#ff5e87", PURPLE = "#a870ff", AMBER = "#ffb454", GREEN = "#2ee6a0", GREY = "#8f8aa3", BLUE = "#00b0ff";
@@ -10,6 +11,7 @@ const LILAC = "#bbb5cc";
 const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY };
 const kept = args.find(a => a.endsWith(".json")), data = args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data", source = kept ?? data + "/now.json";
 const made = args.includes("demo"), floor = args.includes("floor");
+stage.foot = " ";  // no words of the engine there. On the Floor it shows the row of keys that all its screens share
 stage.background = args.includes("ground") ? "#0d0718" : "#0d071800";
 
 const fade = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
@@ -40,48 +42,50 @@ const card = (x, y, w, h, fill = CARD, stroke = EDGE) => out.push(rect({ x, y, w
 const bar = (x, y, w, h, fill) => out.push(rect({ x, y, width: w, height: h, radius: Math.min(6, h / 2), fill }));
 const heading = (s, more, x, y, w) => { say(s, x + 18, y + 12, bold); say(more, x + w - 18, y + 12, { align: "right" }); };
 
+// Where the pointer finds something: the place, the mark that lights up, and what the box says.
+let spots = [];
+const spot = (x, y, width, height, mark, label, lines) => spots.push({ x, y, width, height, mark, label, lines });
+
 // Each part draws itself into the place that it is given.
 function gauge(x, y, w, h) {
-  const c = COLOUR[d.word], known = d.last != null, thick = 24, side = textWidth("slower by 100%", f, 400) + textWidth("125", f, 650) + 56;
-  const r = Math.min((h - 40 - thick) / 1.55, (w - side) / 2 - thick - 20);
-  const cx = x + 26 + thick + r, cy = y + (h - 1.55 * r - thick) / 2 + r + thick, full = d.target_hour * 1.25, at = v => 150 + 240 * Math.min(1, v / full);
+  const c = COLOUR[d.word], known = d.last != null, thick = 17, r = Math.min(h - 62, w * 0.21), cx = x + w / 2, cy = y + r + 30, full = d.target_hour * 1.25, at = v => 180 + 180 * Math.min(1, v / full);
   const arcs = (r, a, b, stroke, strokeWidth) => out.push(arc({ x: cx, y: cy, r, start: a, end: b, stroke, strokeWidth }));
   card(x, y, w, h, fade(c, 0.09), fade(c, 0.4));
-  arcs(r, 150, 390, "#ffffff14", thick);
+  arcs(r, 180, 360, "#ffffff14", thick);
   // The thin line outside says where each word begins. In a rest nothing is judged.
-  if (d.word != "Resting") { arcs(r + thick / 2 + 7, 150, at(0.8 * d.target_hour) - 0.8, fade(RED, 0.6), 4); arcs(r + thick / 2 + 7, at(0.8 * d.target_hour), at(d.target_hour) - 0.8, fade(AMBER, 0.7), 4); arcs(r + thick / 2 + 7, at(d.target_hour), 390, fade(GREEN, 0.8), 4); }
-  if (d.last) arcs(r, 150, at(d.last), c, thick);
-  const a = at(d.target_hour) * Math.PI / 180, on = r => [cx + r * Math.cos(a), cy + r * Math.sin(a)], [x1, y1] = on(r - thick / 2 - 6), [x2, y2] = on(r + thick / 2 + 12), [x3, y3] = on(r + thick / 2 + 20);
-  out.push(line({ x1, y1, x2, y2, stroke: GREEN, strokeWidth: 5 })); say(d.target_hour, x3, y3 - f * 0.75, { fill: GREEN, fontWeight: 650 });
-  const mid = { align: "center" }, big = r * (d.last > 999 ? 0.5 : 0.62), word = r * 0.3;
-  if (known) say(num(d.last), cx, cy - r * 0.62, { ...mid, fontSize: big, fontWeight: 700, fill: INK });
-  say(d.word, cx, cy + (known ? r * 0.08 : -word * 0.6), { ...mid, fontSize: word, fontWeight: 700, fill: c });
-  if (known) say("commits in 60 minutes", cx, cy + r * 0.55 - f * 0.75, { ...mid, fontSize: f - 4 });
-  const sx = cx + r + thick / 2 + 34 + textWidth(String(d.target_hour), f, 650), sw = x + w - 14 - sx;
-  if (!known) return say(d.why, sx, y + 30, { width: sw, fill: INK });
+  const o = r + thick / 2 + 6; if (d.word != "Resting") { arcs(o, 180, at(0.8 * d.target_hour) - 1, fade(RED, 0.6), 3); arcs(o, at(0.8 * d.target_hour), at(d.target_hour) - 1, fade(AMBER, 0.7), 3); arcs(o, at(d.target_hour), 360, fade(GREEN, 0.8), 3); }
+  if (d.last) arcs(r, 180, at(d.last), c, thick);
+  const a = at(d.target_hour) * Math.PI / 180, on = r => [cx + r * Math.cos(a), cy + r * Math.sin(a)], [x1, y1] = on(r - thick / 2 - 4), [x2, y2] = on(o + 5), [x3, y3] = on(o + 10);
+  out.push(line({ x1, y1, x2, y2, stroke: GREEN, strokeWidth: 4 })); say(d.target_hour, x3, y3 - 20, { fill: GREEN, fontWeight: 650, fontSize: 18 });
+  const mid = { align: "center" }, big = r * (d.last > 999 ? 0.44 : 0.6);
+  if (known) say(num(d.last), cx, cy - r * 0.76, { ...mid, fontSize: big, fontWeight: 700, fill: INK });
+  say(d.word, cx, cy - (known ? r * 0.1 : r * 0.4), { ...mid, fontSize: Math.max(22, r * 0.25), fontWeight: 700, fill: c });
+  if (!known) return say(d.why, x + 18, y + h - 34, { width: w - 36, maxLines: 1, fill: INK });
+  const room = (w - 2 * (o + 14)) / 2 - 18, says = s => s.replace(/^(faster|slower) by (.+)$/, "$2 $1").replace("about the same", "about equal");
   [["Hour before", d.before, d.before_says], ["Yesterday", d.yesterday, d.yesterday_says]].forEach(([a, n, [s, way]], i) => {
-    const yy = y + h / 2 + (i ? f * 0.7 : -f * 5.2); say(a, sx, yy, { width: sw, maxLines: 1 }); say(num(n), sx, yy + f * 1.25, { fontSize: f * 1.6, fontWeight: 700, fill: INK });
-    say(s, sx, yy + f * 3.25, { fill: way < 0 ? RED : way > 0 ? GREEN : DIM, width: sw, maxLines: 1 });
+    const px = i ? x + w - 18 : x + 18, o = { align: i ? "right" : "left" }, yy = y + h / 2 - f * 2.5, clip = (t, size, weight) => (textWidth(t, size, weight) > room ? size * room / textWidth(t, size, weight) : size);
+    say(a, px, yy, { ...o, fontSize: clip(a, f, 400) }); say(num(n), px, yy + f * 1.2, { ...o, fontSize: f * 1.7, fontWeight: 700, fill: INK }); say(says(s), px, yy + f * 3.4, { ...o, fontSize: clip(says(s), f, 400), fill: way < 0 ? RED : way > 0 ? GREEN : DIM });
   });
+  const off = d.last - d.target_hour; spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, "The last 60 minutes", ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]);
 }
-const causes = () => (d.cause_lines ?? []).slice(0, 3);
-function cause(x, y, w) {
-  const c = d.cause == "Nothing" ? GREEN : d.cause == "Unknown" || !d.cause ? GREY : AMBER;
-  card(x, y, w, causeHeight(), fade(c, 0.07), fade(c, 0.35));
-  say("What holds it up", x + 18, y + 12); say(d.cause ?? "Unknown", x + 18, y + 12 + f * 1.4, { fontSize: f * 1.45, fontWeight: 700, fill: c });
-  causes().forEach((s, i) => say(s, x + 18, y + 12 + f * (3.4 + i * 1.45), { fill: INK, width: w - 36, maxLines: 1 }));
+// One line: the cause, and nobody who waits. The rest is behind the pointer and Enter.
+function cause(x, y, w, h) {
+  const c = d.cause == "Nothing" ? GREEN : d.cause == "Unknown" || !d.cause ? GREY : AMBER, name = d.cause == "Nothing" ? "Nothing holds it up" : d.cause ?? "Unknown", more = d.short ?? d.cause_lines?.[0] ?? "", nobody = d.waits && !d.waits.length ? (back ? "nobody waited" : "nobody waits") : "";
+  card(x, y, w, h, fade(c, 0.07), fade(c, 0.35)); const wide = w - 36 - (nobody ? textWidth(nobody, f, 400) + 20 : 0), whole = name + (more ? ": " + more : ""), size = Math.min(f, f * wide / textWidth(whole, f, 560)), alone = size < f * 0.8, s = alone ? Math.min(f, f * (w - 36) / textWidth(whole, f, 560)) : size;
+  out.push(text({ x: x + 18, y: y + (h - s * 1.4) / 2, fontSize: s, width: w - 30, maxLines: 1, text: [{ text: name, fill: c, fontWeight: 650 }, { text: more ? ": " + more : "", fill: INK }] }));
+  if (nobody && !alone) say(nobody, x + w - 18, y + (h - f * 1.4) / 2, { align: "right", fill: GREEN });
+  spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, name, [...(d.cause_lines ?? []), ...(back ? [] : ["Enter or a click: all of it"])]);
 }
-const causeHeight = () => 24 + f * (3.4 + causes().length * 1.45);
 function tiles(x, y, w, h) {
-  const tw = (w - 14) / 2, th = (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.8;
+  const tw = (w - 14) / 2, th = (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
   [["Today so far", num(d.today), goal], ["By midnight, at this pace", num(d.by_midnight), goal], ["A session makes", d.each ?? "-", "an hour, usually " + d.usual], ["Fixes in this hour", d.last ? Math.round((d.fixes / d.last) * 100) + "%" : "-", d.fixes + " of " + num(d.last)]].forEach(([a, n, o], i) => {
     const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
-    say(a, tx + 18, ty + 9, { width: tw - 30, maxLines: 1 }); say(n, tx + 17, ty + 9 + f * 1.2, { fontSize: size, fontWeight: 700, fill: INK }); say(o, tx + at, ty + 9 + f * 1.98, { width: Math.max(30, tw - at - 12), maxLines: 1 });
+    say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); say(o, tx + at, ty + 6 + f * 1.44, { width: Math.max(30, tw - at - 12), maxLines: 1 });
   });
 }
 // The day from left to right, and the lines over it: [values, colour, is it the main one].
-function chart(x, y, w, h, lines, goal, name) {
-  const small = f - 2, x0 = x + 24 + textWidth("200", small, 400), x1 = x + w - 22, t = y + f * 2.8, b = y + h - f * 1.9;
+function chart(x, y, w, h, lines, goal, name, tell) {
+  const small = f - 2, x0 = x + 24 + textWidth("200", small, 400), x1 = x + w - 22, t = y + f * 2.4, b = y + h - f * 1.9;
   const top = Math.max(goal, 1, ...lines.flatMap(l => l[0])) * 1.1, X = q => x0 + (q / 96) * (x1 - x0), Y = v => b - (v / top) * (b - t);
   // The hours of rest, which can go over midnight.
   for (const [from, to] of !d.rest ? [] : d.rest[0] < d.rest[1] ? [d.rest] : [[0, d.rest[1]], [d.rest[0], 24]]) out.push(rect({ x: X(from * 4), y: t, width: X(to * 4) - X(from * 4), height: b - t, fill: fade(BLUE, 0.1) }));
@@ -97,13 +101,21 @@ function chart(x, y, w, h, lines, goal, name) {
     if (main) out.push(circle({ x: p[0], y: p[1], r: 13, fill: fade(c, 0.3) }), circle({ x: p[0], y: p[1], r: 7, fill: INK, stroke: c, strokeWidth: 3 }));
   }
   out.push(line({ x1: x0, x2: x1, y1: Y(goal), y2: Y(goal), stroke: GREEN, strokeWidth: 2, dash: [8, 6] })); say(name, x0 + 8, Y(goal) - small * 1.55, { fontSize: small, fill: GREEN });
+  for (let i = 0; i <= 96; i++) { const s = tell(i); if (s) spot(X(i - 0.5), y, X(1) - X(0), h, { x: X(s.at ?? i), y: Y(s.v), top: t, bottom: b }, s.label, s.lines); }
 }
-function pace(x, y, w, h) { card(x, y, w, h); heading("Pace over the day", "grey: yesterday", x, y, w); chart(x, y, w, h, [[d.pace_yesterday, GREY, false, true], [d.pace, PURPLE, true]], d.target_full, "target " + d.target_full); }
+const quarter = i => two(Math.floor(i / 4) % 24) + ":" + two((i % 4) * 15);
+function pace(x, y, w, h) { card(x, y, w, h); heading("Pace over the day", "grey: yesterday", x, y, w); chart(x, y, w, h, [[d.pace_yesterday, GREY, false, true], [d.pace, PURPLE, true]], d.target_full, "target " + d.target_full, i => {
+  const last = d.pace.length - 1, was = d.pace_yesterday[i], old = was == null ? [] : ["yesterday: " + num(was)], goal = "target: " + num(d.target_full);
+  return i < last ? { v: d.pace[i], label: "The hour until " + quarter(i), lines: ["commits: " + num(d.pace[i]), ...old, goal] } : i == last ? { v: d.pace[last], at: d.pace_ends, label: "The hour until " + clock(d.at), lines: ["commits: " + num(d.last), "yesterday: " + num(d.yesterday), goal] } : was == null ? null : { v: was, label: "The hour until " + quarter(i), lines: [...old, goal, "today: not yet"] };
+}); }
 function sessions(x, y, w, h) {
   card(x, y, w, h); heading("Sessions", "", x, y, w);
   const now = a => a[a.length - 1], parts = [["at work", d.at_work, PURPLE], ["wait for you", d.waiting, AMBER]].filter(p => p[1]);
   let right = x + w - 18; for (const [name, , c] of parts.slice().reverse()) { say(name, right, y + 12, { align: "right", fill: c }); right -= textWidth(name, f, 400) + 24; }
-  chart(x, y, w, h, parts.slice().reverse().map(([, v, c]) => [v, c, c == PURPLE]), d.needed, "needed " + Math.round(d.needed));
+  chart(x, y, w, h, parts.slice().reverse().map(([, v, c]) => [v, c, c == PURPLE]), d.needed, "needed " + Math.round(d.needed), i => {
+    const last = d.at_work.length - 1; if (i > last) return null;
+    return { v: d.at_work[i], at: i == last ? d.pace_ends : i, label: i == last ? clock(d.at) : quarter(i), lines: ["at work: " + d.at_work[i], ...(d.waiting ? ["wait for you: " + d.waiting[i]] : []), "needed: " + d.needed] };
+  });
 }
 const ROW = () => f * 1.7, HEAD = () => f * 2.5, listed = n => HEAD() + n * ROW() + 10, rowsIn = h => Math.floor((h - HEAD() - 10) / ROW() + 0.01);
 function waits(x, y, w, h) {
@@ -126,6 +138,7 @@ function projects(x, y, w, h) {
     const yy = y + HEAD() + i * ROW(), bx = x + 18 + side; say(p, x + 18, yy, { fill: LILAC, width: side - 12, maxLines: 1 });
     if (v) bar(bx, yy + f * 0.2, Math.max(6, (full * v) / most), f * 0.62, grade(1, 0, fade(PURPLE, 0.55), PURPLE)); if (was) bar(bx, yy + f * 0.95, Math.max(4, (full * was) / most), f * 0.22, fade(GREY, 0.7));
     say(num(v), x + w - 18 - n, yy, { fill: INK, align: "right" }); say(num(was), x + w - 18, yy, { align: "right" });
+    spot(x, yy - f * 0.2, w, ROW(), { x: x + 8, y: yy - f * 0.18, width: w - 16, height: ROW() - 2, round: 8 }, p, ["commits in this hour: " + num(v) + (d.last ? ", " + Math.round(100 * v / d.last) + "% of all" : ""), "yesterday at this time: " + num(was)]);
   });
 }
 
@@ -138,37 +151,55 @@ function column(parts, x, w, top, bottom) {
   for (const share of ["grows", "last"]) { const takes = on.map((p, i) => i).filter(i => (share == "last" ? i == on.length - 1 && on[i].fills : on[i].grows)); const each = left / takes.length; for (const i of takes) { const more = Math.min(each, (on[i].most ?? 1e9) - h[i]); if (more > 0) { h[i] += more; left -= more; } } }
   let y = top; on.forEach((p, i) => { p.draw(x, y, w, h[i]); y += h[i] + 14; });
 }
+const TOP = 46, FOOT = floor ? 6 : 40;  // on the Floor the row of keys that all its screens share is right below
+// The views, by a number each. They stand at the head, since the letters belong to the screens of the Floor.
+const VIEWS = [["1", "now"], ["2", "day"], ["3", "week"], ["4", "month"]];
+function head(W, right, o = {}) {
+  let x = 20; if (W > 900) { say("Phactory Metrics", x, 9, { fontSize: 26, fontWeight: 700, fill: INK }); x += textWidth("Phactory Metrics", 26, 700) + 40; }
+  VIEWS.forEach(([k, name], i) => {
+    const on = (rep?.kind ?? "now") == name, w = textWidth(k + " " + name, 22, 650) + 20; if (on) out.push(rect({ x: x - 10, y: 7, width: w, height: 32, radius: 9, fill: fade(PURPLE, 0.32) }));
+    out.push(text({ x, y: 10, fontSize: 22, text: [{ text: k, fill: BLUE, fontWeight: 650 }, { text: " " + name, fill: on ? INK : DIM, fontWeight: on ? 650 : 400 }] })); buttons.push({ x: x - 10, y: 0, width: w, height: 44, key: k }); x += w + 6;
+  });
+  if (!rep && !back && d) { const w = textWidth("t target", 22, 400) + 14; if (x + 14 + w < W - 24 - (right ? textWidth(right, 22, 400) : 0)) { out.push(text({ x: x + 14, y: 10, fontSize: 22, text: [{ text: "t", fill: BLUE, fontWeight: 650 }, { text: " target", fill: DIM }] })); buttons.push({ x: x + 6, y: 0, width: w, height: 44, key: "t" }); } }
+  if (right) say(right, W - 20, 10, { fontSize: 22, align: "right", ...o });
+}
+let buttons = [];
 function draw() {
-  const W = stage.width, H = stage.height, cols = W >= 2000 ? 3 : W >= 1300 ? 2 : 1; out = []; f = cols == 3 ? 25 : 22;
-  const show = () => { const old = stage.children.slice(); stage.add(...out); if (old.length) stage.remove(...old); };
+  const W = stage.width, H = stage.height, cols = W >= 2000 ? 3 : W >= 1300 ? 2 : 1; if (args.includes("typing")) stage.typing = !!form; out = []; spots = []; buttons = []; f = cols == 3 ? 25 : 22;
+  const show = () => { const old = stage.children.filter(c => c.id != "tip"); stage.add(...out); if (old.length) stage.remove(...old); tip.toFront(); aim(); };
   if (rep) { drawReport(W, H); return show(); }
-  say("Phactory Metrics", 20, 12, { fontSize: 26, fontWeight: 700, fill: INK });
-  if (!d) { say(wrong || "Counting. The first time takes about 15 seconds.", 20, 64, { width: W - 32, fill: wrong ? RED : DIM }); return show(); }
+  if (!d) { head(W); say(wrong || "Counting. The first time takes about 15 seconds.", 20, 64, { width: W - 32, fill: wrong ? RED : DIM }); foot(W, H); return show(); }
   const old = !kept && !made && Date.now() / 1000 - d.at > 180, known = d.last != null;
   const when = new Date(d.at * 1000), today = when.toDateString() == new Date(live.at * 1000).toDateString();
-  if (back) say((reading ? "reading, " : "") + back + (back == 1 ? " hour back, " : " hours back, ") + (reading ? clock(from - back * 3600) : (today ? "" : when.toDateString().slice(0, 3) + " ") + clock(d.at)), W - 20, 14, { align: "right", fill: BLUE, fontWeight: 650 });
-  else say((!old ? "now, " : counting ? "counting, these are from " : "not new, from ") + clock(d.at), W - 20, 14, { align: "right", fill: old && !counting ? RED : DIM });
-  const lines = (n, least) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, n)) });
+  if (back) head(W, (reading ? "reading " : "-" + back + " h, ") + (reading ? clock(from - back * 3600) : (today ? "" : when.toDateString().slice(0, 3) + " ") + clock(d.at)), { fill: BLUE, fontWeight: 650 });
+  else head(W, (old && counting ? "counting, " : old ? "old, " : "") + clock(d.at), { fill: old && !counting ? RED : DIM });
+  const lines = (n, least, most = 99) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, Math.min(n, most))) });
   const P = {
-    gauge: { rank: 0, least: 330, most: 520, grows: cols > 1, draw: gauge }, cause: { rank: 1, least: causeHeight(), draw: cause },
-    waits: d.waits && { rank: 2, ...lines(d.waits.length, H > 1200 ? 3 : 2), draw: waits }, pace: known && { rank: 3, least: H > 1200 ? 230 : 170, grows: true, draw: pace },
-    tiles: known && { rank: 4, least: f * 8.4 + 14, draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3), fills: true, draw: projects },
-    sessions: d.at_work && { rank: 6, least: 230, grows: true, draw: sessions }, landed: known && { rank: 7, ...lines(d.landed.length, 3), fills: true, draw: landed },
+    top: { rank: 0, least: cols > 1 ? 210 : 176, draw: gauge }, cause: { rank: 1, least: f * 2.1, draw: cause },
+    pace: known && { rank: 2, least: cols > 1 ? 230 : Math.min(520, H * 0.33), grows: true, draw: pace },
+    waits: d.waits?.length && { rank: 3, ...lines(d.waits.length, 2, cols > 1 ? 99 : 4), draw: waits },
+    tiles: known && { rank: 4, least: f * 6 + 26, draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3, cols > 1 ? 99 : 6), fills: cols > 1, draw: projects },
+    sessions: d.at_work && { rank: 6, least: 230, grows: true, draw: sessions }, landed: known && cols > 1 && { rank: 7, ...lines(d.landed.length, 3), fills: true, draw: landed },
   };
-  const order = { 1: [["gauge", "cause", "waits", "pace", "tiles", "projects", "sessions", "landed"]], 2: [["gauge", "cause", "tiles", "projects"], ["waits", "pace", "sessions", "landed"]], 3: [["gauge", "cause", "tiles", "projects"], ["pace", "sessions"], ["waits", "landed"]] }[cols];
+  if (cols == 1) delete P.sessions;
+  const order = { 1: [["top", "cause", "pace", "waits", "tiles", "projects"]], 2: [["top", "cause", "tiles", "waits", "projects"], ["pace", "sessions", "landed"]], 3: [["top", "cause", "tiles", "projects"], ["pace", "sessions"], ["waits", "landed"]] }[cols];
   const parts = { 1: [1], 2: [0.46, 0.54], 3: [0.295, 0.385, 0.32] }[cols], room = W - 32 - (cols - 1) * 14; let x = 16;
-  order.forEach((names, i) => { column(names.map(n => P[n]), x, room * parts[i], 56, H - 44); x += room * parts[i] + 14; });
-  const note = wrong || (d.unread.length ? "Not read: " + d.unread.join(", ") : ""); if (note) say(note, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 });
-  else keys(back ? [["← →", "an hour"], ["Backspace", "now"], ...ends()] : [...REPORTS, ["t", "target"], ...(W < 900 ? [] : [["←", "an hour back"], ["Enter", "who waits"]]), ...ends(floor && "Backspace")]);
+  order.forEach((names, i) => { column(names.map(n => P[n]), x, room * parts[i], TOP, H - FOOT - 4); x += room * parts[i] + 14; });
+  foot(W, H);
   if (form) targetCard(W, H); else if (picked != null) waitCard(W, H);
   show();
 }
 
-// The line at the bottom: each key, and what it does here.
-const REPORTS = [["d", "day"], ["w", "week"], ["m", "month"]], ends = leads => (leads ? [[leads, "the Floor"]] : floor ? [] : [["q", "ends"]]);
-function keys(all) {
-  const list = made ? [["", "made-up numbers"], ...all] : all;
-  out.push(text({ x: 20, y: stage.height - 34, fontSize: 20, width: stage.width - 32, maxLines: 1, text: list.flatMap(([k, says], i) => [{ text: (i ? "     " : "") + k, fill: INK, fontWeight: 650 }, { text: " " + says, fill: DIM }]) }));
+// The line at the bottom: the keys of this view.
+function foot(W, H) {
+  const note = wrong || rep?.wrong || (d?.unread?.length ? "Not read: " + d.unread.join(", ") : "");
+  if (note) { if (floor) out.push(rect({ x: 0, y: H - 40, width: W, height: 40, fill: "#0d0718" })); return say(note, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 }); }
+  if (floor) return;
+  const all = [...(made ? [["", "made-up"]] : []), ...(rep ? [["← →", "earlier, later"], ["Backspace", "now"]] : back ? [["← →", "an hour"], ["Backspace", "now"]] : [["Enter", "why, who waits"], ["←", "an hour back"]]), ["q", "ends"]];
+  let x = 20; for (const [k, name] of all) {
+    const w = textWidth(k, 20, 650) + (k ? 7 : 0) + textWidth(name, 20, 400); if (x + w > W - 12) break;
+    if (k) say(k, x, H - 34, { fontSize: 20, fill: BLUE, fontWeight: 650 }); say(name, x + (k ? textWidth(k, 20, 650) + 7 : 0), H - 34, { fontSize: 20, fill: DIM }); if (k) buttons.push({ x: x - 9, y: H - FOOT, width: w + 18, height: FOOT, key: { "←": "ArrowLeft", "← →": "ArrowLeft" }[k] ?? k }); x += w + 26;
+  }
 }
 
 // A card over all else, in the middle. Gives where its inside begins, and how wide that is.
@@ -185,13 +216,14 @@ function targetCard(W, H) {
     say(form.fields[i] || (i ? "none" : ""), bx + wide - 14, yy + f * 0.3, { align: "right", fill: form.fields[i] ? INK : GREY, fontWeight: on ? 650 : 400 });
   });
   const [day, a, b] = form.fields.map(v => (v == "" ? null : +v)), rest = a != null && b != null ? (((b - a) % 24) + 24) % 24 : 0;
-  const says = form.wrong || (!day ? "" : a == null && b == null ? Math.round(day / 24) + " an hour, nights count" : rest ? Math.round(day / (24 - rest)) + " an hour in the other " + (24 - rest) : "a rest needs two hours");
+  const says = form.wrong || (form.busy ? "Setting it" : !day ? "" : a == null && b == null ? Math.round(day / 24) + " an hour, nights count" : rest ? Math.round(day / (24 - rest)) + " an hour in the other " + (24 - rest) : "a rest needs two hours");
   say(says, x, y + line * 3 + f * 0.3, { fill: form.wrong ? RED : GREEN, width: w, maxLines: 1 }); say("It holds from now on. Earlier days keep theirs.", x, y + line * 3 + f * 1.8, { width: w, maxLines: 1 });
   say("Tab next   Enter set   Escape leave", x, y + line * 3 + f * 3.3, { fontSize: f - 2, width: w, maxLines: 1 });
 }
 function waitCard(W, H) {
-  const all = live.waits ?? [], i = Math.max(0, all.findIndex(a => a[0] == picked)), most = Math.max(1, Math.floor((H - 74 - f * 4.4) / ROW())), rows = Math.max(1, Math.min(all.length, most)), first = Math.max(0, Math.min(i - rows + 1, all.length - rows));
-  const [x, y, w] = over(W, H, 760, 50 + f * 4.4 + rows * ROW(), "Waits for you");
+  const all = live.waits ?? [], why = live.cause_lines ?? [], i = Math.max(0, all.findIndex(a => a[0] == picked)), most = Math.max(1, Math.floor((H - 74 - f * 7 - why.length * f * 1.4) / ROW())), rows = Math.max(1, Math.min(all.length, most)), first = Math.max(0, Math.min(i - rows + 1, all.length - rows));
+  let [x, y, w] = over(W, H, 760, 50 + f * 6.4 + why.length * f * 1.4 + rows * ROW(), live.cause == "Nothing" ? "Nothing holds it up" : live.cause ?? "Unknown");
+  why.forEach((s, i) => say(s, x, y + i * f * 1.4, { width: w, maxLines: 1 })); y += why.length * f * 1.4 + f * 0.6; say("Waits for you", x, y, bold); y += f * 1.6;
   if (!all.length) say("Nobody", x, y, { fill: GREEN });
   all.slice(first, first + rows).forEach(([who, since, kind], k) => {
     const yy = y + k * ROW(), on = first + k == i; if (on) out.push(rect({ x: x - 12, y: yy - f * 0.22, width: w + 24, height: ROW(), radius: 8, fill: fade(PURPLE, 0.35) }));
@@ -201,43 +233,57 @@ function waitCard(W, H) {
 }
 
 // The report for a day, a week or a month: a picture by the charts library, and here what the hand and the keys do on it.
-const foot = 40;
 async function open(kind, back, quiet) {
   const mine = ++turn, W = stage.width, H = stage.height, picture = data + "/pictures/" + Date.now() + ".png"; back = Math.max(0, back);
   const before = rep?.picture ? { kind: rep.kind, back: rep.back } : {};
-  if (!quiet) { rep = { ...(rep ?? {}), kind, back, busy: true, wrong: "", slow: false }; under = null; draw(); setTimeout(() => { if (mine == turn && rep?.busy) { rep.slow = true; draw(); } }, 4000); }
+  if (!quiet) { rep = { ...(rep ?? {}), kind, back, busy: true, wrong: "", slow: false }; draw(); setTimeout(() => { if (mine == turn && rep?.busy) { rep.slow = true; draw(); } }, 4000); }
   try {
-    const got = JSON.parse(await run({ limit: 180000 }, "python3", here + "/report.py", kind, String(back), "--png", picture, W + "x" + (H - foot)));
-    if (mine == turn && rep) { rep = { kind, back, picture, areas: got.areas, W, H }; under = null; }
+    const got = JSON.parse(await run({ limit: 180000 }, "python3", here + "/report.py", kind, String(back), "--png", picture, W + "x" + (H - FOOT - TOP + 8)));
+    if (mine == turn && rep) { rep = { kind, back, picture, areas: got.areas, W, H }; }
   } catch (e) { if (mine == turn && rep) rep = { ...rep, ...before, busy: false, wrong: failed(e) }; }
   draw();
 }
 function drawReport(W, H) {
-  if (rep.picture && rep.W == W && rep.H == H) out.push(image({ src: rep.picture, x: 0, y: 0, width: W, height: H - foot, alpha: rep.busy ? 0.35 : 1 }));
+  const y0 = TOP - 8; head(W);
+  if (rep.picture && rep.W == W && rep.H == H) out.push(image({ src: rep.picture, x: 0, y: y0, width: W, height: H - FOOT - y0, alpha: rep.busy ? 0.35 : 1 }));
   if (rep.busy) say("Reading the " + rep.kind, 24, H / 2 - f * 2, { align: "center", width: W - 48, fill: INK, fontSize: f * 1.3 });
   if (rep.busy && rep.slow) say("The first time it reads the last 37 days, which can take a minute", 24, H / 2, { align: "center", width: W - 48 });
-  if (rep.wrong) say(rep.wrong, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 });
-  else keys([...REPORTS, ["← →", "earlier, later"], ["Backspace", "now"], ...ends()]);
-  if (!under || rep.busy) return;
-  const m = under.mark, lines = [under.label, ...under.values.map(v => v.name.replace(/^(target|needed) [0-9,]+$/, "$1") + ": " + (v.value == null ? "not counted" : num(v.value)))], w = Math.max(...lines.map(s => textWidth(s, f, 650))) + 36, h = lines.length * f * 1.4 + 22;
-  if (m.width && m.height) out.push(rect({ x: m.x - 2, y: m.y - 2, width: m.width + 4, height: m.height + 4, radius: 7, fill: "#ffffff22", stroke: INK, strokeWidth: 2 })); else out.push(circle({ x: m.x, y: m.y, r: 9, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
-  const x = Math.max(8, Math.min(W - w - 8, m.x + m.width / 2 - w / 2)), y = m.y - h - 16 > 4 ? m.y - h - 16 : Math.min(H - h - 8, m.y + m.height + 16);
-  out.push(rect({ x, y, width: w, height: h, radius: 12, fill: "#1b1130f5", stroke: PURPLE, strokeWidth: 2 })); lines.forEach((s, i) => say(s, x + 18, y + 10 + i * f * 1.4, { fill: i ? LILAC : INK, fontWeight: i ? 400 : 650 }));
-}
-// Both where the terminal tells the moves of the hand and where it tells only clicks.
-function hand(e) {
-  if (!rep?.areas || rep.busy) return; const a = rep.areas.find(a => e.x >= a.x && e.x <= a.x + a.width && e.y >= a.y && e.y <= a.y + a.height) ?? null;
-  if (a != under) { under = a; draw(); }
-}
-function page(k) {
-  const go = { d: "day", w: "week", m: "month" }[k];
-  if (go) open(go, 0); else if (k == "ArrowLeft" || k == "h") open(rep.kind, rep.back + 1); else if (k == "ArrowRight" || k == "l") { if (rep.back) open(rep.kind, rep.back - 1); } else if (k == "Home") open(rep.kind, 0);
-  else if (k == "Escape" || k == "Backspace") { turn++; rep = under = null; draw(); }
+  if (!rep.busy) for (const a of rep.areas ?? []) { const m = a.mark; spot(a.x, a.y + y0, a.width, a.height, m.width && m.height ? { x: m.x - 2, y: m.y + y0 - 2, width: m.width + 4, height: m.height + 4, round: 7 } : { x: m.x, y: m.y + y0 }, a.label, a.values.map(v => v.name.replace(/^(target|needed) [0-9,]+$/, "$1") + ": " + (v.value == null ? "not counted" : num(v.value)))); }
+  foot(W, H);
 }
 
-const FORM = 3;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
+// The box at the pointer, the same everywhere. It stays over all else, and glides from one place to the next.
+const ring = rect({ x: 0, y: 0, width: 1, height: 1, radius: 8, fill: "#ffffff14", stroke: INK, strokeWidth: 2, visible: false }), guide = rect({ x: 0, y: 0, width: 2, height: 1, fill: "#ffffff55", visible: false }), dot = circle({ x: 0, y: 0, r: 9, fill: INK, stroke: PURPLE, strokeWidth: 3, visible: false });
+const back_ = rect({ x: 0, y: 0, width: 1, height: 1, radius: 12, fill: "#1b1130f5", stroke: PURPLE, strokeWidth: 2 }), words = group({}), box = group({ x: 0, y: 0 }, [back_, words]), tip = group({ id: "tip", visible: false }, [guide, ring, dot, box]);
+stage.add(tip);
+let hand = null, shown = "";  // where the pointer is, and what the box says now
+const inside = (a, p) => p.x >= a.x && p.x < a.x + a.width && p.y >= a.y && p.y < a.y + a.height;
+function aim() {
+  const s = hand && !form && picked == null ? spots.find(a => inside(a, hand)) ?? null : null, W = stage.width, H = stage.height;
+  under = s; if (!s) { if (shown) { shown = ""; tip.set({ visible: false }); } return; }
+  const m = s.mark, flat = !m.width, key = JSON.stringify(s); if (key == shown) return;
+  const glide = shown != "", ms = 110, go = (n, to) => (glide && n.visible !== false ? n.to(to, ms, "ease-out") : n.set({ ...to, visible: true })); shown = key;
+  const lines = [s.label, ...s.lines], w = Math.min(W - 16, Math.max(...lines.map((t, i) => textWidth(t, f, i ? 400 : 650))) + 36), h = lines.length * f * 1.4 + 22;
+  if (words.children.length) words.remove(...words.children.slice());
+  words.add(...lines.map((t, i) => text({ text: t, x: 18, y: 10 + i * f * 1.4, fontSize: f, width: w - 30, maxLines: 1, fill: i ? LILAC : INK, fontWeight: i ? 400 : 650 })));
+  if (flat) { ring.set({ visible: false }); go(dot, { x: m.x, y: m.y }); } else { dot.set({ visible: false }); ring.set({ radius: m.round }); go(ring, { x: m.x, y: m.y, width: m.width, height: m.height }); }
+  if (m.top != null) go(guide, { x: m.x - 1, y: m.top, height: m.bottom - m.top }); else guide.set({ visible: false });
+  // Above the mark, or else below it. Beside a point, so that the line stays to be seen.
+  const x = flat ? (m.x + 24 + w < W - 8 ? m.x + 24 : m.x - 24 - w) : m.x + m.width / 2 - w / 2, top = m.top != null ? m.top - 8 : m.y - h - 12;
+  go(back_, { width: w, height: h }); go(box, { x: Math.max(8, Math.min(W - w - 8, x)), y: top > 4 ? top : Math.min(H - h - 8, m.y + (m.height || 0) + 12) }); tip.set({ visible: true });
+}
+// Both where the terminal tells the moves of the pointer and where it tells only clicks.
+function moved(e) { hand = { x: e.x, y: e.y }; aim(); }
+function clicked(e) { const b = !form && picked == null && buttons.find(b => inside(b, e)); if (b) pressed({ key: b.key }); else if (under?.lines && !rep && under.label == (d?.cause == "Nothing" ? "Nothing holds it up" : d?.cause)) pressed({ key: "Enter" }); else moved(e); }
+function page(k) {
+  if (k == "ArrowLeft" || k == "h") open(rep.kind, rep.back + 1); else if (k == "ArrowRight" || k == "l") { if (rep.back) open(rep.kind, rep.back - 1); } else if (k == "Home") open(rep.kind, 0);
+  else if (k == "Escape" || k == "Backspace") view("now");
+}
+function view(name) { if (name != "now") return open(name, 0); turn++; rep = null; draw(); if (back) go(0); }
+
+const FORM = 4;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
-const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; if (rep && !rep.back && !rep.busy && !under) open(rep.kind, 0, true); else draw(); } };
+const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
 const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");
 // One count a minute is enough, however many screens are open: what another one wrote comes by the file.
 const tick = () => { if (!live || made || Date.now() / 1000 - live.at > 50) count(); };
@@ -261,8 +307,8 @@ async function go(hours) {
   reading = false; d = back ? past[back - 1] : live; draw();
 }
 async function set() {
-  const [day, a, b] = form.fields, mine = form; if ((a == "") != (b == "")) { form.wrong = "a rest needs two hours"; return draw(); }
-  try { await run({ limit: 10000 }, "python3", here + "/count.py", "--target", day || "0", ...(a == "" ? [] : [a, b])); } catch (e) { mine.wrong = failed(e); return draw(); }
+  const [day, a, b] = form.fields, mine = form; if ((a == "") != (b == "")) { form.wrong = "a rest needs two hours"; return draw(); } if (form.busy) return; form.busy = true; draw();
+  try { await run({ limit: 10000 }, "python3", here + "/count.py", "--target", day || "0", ...(a == "" ? [] : [a, b])); } catch (e) { mine.wrong = failed(e); mine.busy = false; return draw(); }
   if (form == mine) form = null; await go(0); draw(); count();
 }
 function typed(e) {
@@ -278,12 +324,12 @@ async function choose(k) {
   else if (k == "Enter" && all.length) { const who = all[i][0]; picked = null; draw(); if (made) return; try { await run({ limit: 10000 }, "ph", "focus", who); if (floor) return quit(0); } catch (e) { wrong = "Not gone there: " + failed(e); } }
   draw();
 }
-draw(); onFile(source, take); on("resize", () => { draw(); if (rep) open(rep.kind, rep.back); }); on("pointermove", hand); on("click", hand);
-if (!kept) { setTimeout(tick, 100); setInterval(tick, 60000); }
-on("key", e => {
-  const k = e.key; if (form) return typed(e); if (picked != null) return choose(k);
-  if (k == "q") quit(0); else if (rep) page(k); else if (!kept && "dwm".includes(k)) open({ d: "day", w: "week", m: "month" }[k], 0); else if (k == "Escape" || (k == "Backspace" && (back || !floor))) go(0); else if (k == "Backspace") quit(0);
+function pressed(e) {
+  const k = e.key, to = VIEWS.find(v => v[0] == k)?.[1]; if (form) return typed(e); if (picked != null) return choose(k);
+  if (k == "q") quit(0); else if (to) { if (!kept || to == "now") view(to); } else if (rep) page(k); else if (k == "Escape" || (k == "Backspace" && (back || !floor))) go(0); else if (k == "Backspace") quit(0);
   else if (k == "ArrowLeft" || k == "h") go(back + 1); else if (k == "ArrowRight" || k == "l") go(back - 1); else if (k == "Home") go(0);
   else if (k == "t" && live) { form = { at: 0, fields: [String(live.target_day), ...(live.rest ?? ["", ""]).map(String)], fresh: [true, true, true], wrong: "" }; draw(); }
   else if (k == "Enter" && live) { picked = live.waits?.[0]?.[0] ?? ""; draw(); }
-});
+}
+draw(); onFile(source, take); on("resize", () => { hand = null; draw(); if (rep) open(rep.kind, rep.back); }); on("pointermove", moved); on("click", clicked); on("key", pressed);
+if (!kept) { setTimeout(tick, 100); setInterval(tick, 60000); }

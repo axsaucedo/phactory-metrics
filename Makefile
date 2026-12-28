@@ -2,12 +2,13 @@
 WORK ?=
 LOOK := $(CURDIR)/tmp/look
 
-.PHONY: help setup run demo test lint look film clean
+.PHONY: help setup run demo test speed lint look film clean
 help:
 	@echo "make setup            say what is there and what is missing"
 	@echo "make demo             the screen with made-up numbers, all keys work"
 	@echo "make run WORK=~/code  the screen with your own, from the folder that has your repositories"
 	@echo "make test             all checks, about a minute"
+	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"
 	@echo "make lint             whether all files can be read by their programs"
 	@echo "make look             pictures of the screen in six sizes, into tmp/look"
 	@echo "make film             docs/film.webp anew. It needs Pillow"
@@ -24,6 +25,9 @@ run:
 
 test: lint
 	@checks/now.py && checks/report.py && checks/keys.py
+
+speed:
+	@checks/speed.py
 
 lint:
 	@sh -n now && sh -n checks/setup.sh && python3 -c "import ast, glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py') + glob.glob('*/*.py')]" && echo "all files can be read"

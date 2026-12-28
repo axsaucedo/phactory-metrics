@@ -62,7 +62,7 @@ def by_project(days):
     return n, h
 
 
-def page(kind, back, now, wide=False):
+def page(kind, back, now, wide=False, roomy=True):
     days, now, unread = read_days(now)
     today = count.midnight(now)
     at = lambda i: count.midnight(today - i * count.DAY + count.HOUR)  # the midnight of i days ago
@@ -123,14 +123,17 @@ def page(kind, back, now, wide=False):
     large = {"kind": "large", "title": "Commits", "value": f"{made:,}", "of": f"of {goal:,}", "under": under, "unit": "commits", "values": values, **marks}
     line = {"kind": "line", "title": at_work, "unit": "sessions", "values": sessions, "target": round(needed, 1), "target_name": f"needed {needed:.0f}", **marks}
     projects = {"kind": "rows", "title": "Projects", "note": "commits, hours of sessions" + (f", {lost:.0f} h without a project" if lost >= 0.5 and wide else ""), "unit": "commits", "rows": rows} | ({"earlier_name": said} if before else {})
+    # In a narrow pane two of them stand side by side with room for about 13 letters behind the number.
+    hours = f"{minutes(active)} of {minutes(whole)}" if roomy else f"{active / 60:.0f} of {whole / 60:.0f} h"
+    half_of = "half of " if roomy else "of "
     numbers = [{"kind": "number", "title": t, "value": v, "of": of} for t, v, of in (
-        ("Somebody worked", f"{active / whole:.0%}" if whole else "-", f"{minutes(active)} of {minutes(whole)}" if whole else "not counted"),
-        ("From a commit to main", half(main), f"half of {len(main):,}"),
+        ("Somebody worked", f"{active / whole:.0%}" if whole else "-", hours if whole else "not counted"),
+        ("From a commit to main", half(main), f"{half_of}{len(main):,}"),
         ("Fixes", f"{fixed / made:.0%}" if made else "-", f"{fixed:,} of {made:,}"),
-        ("A question waited", half(asked), f"half of {len(asked)}"))]
+        ("A question waited", half(asked), f"{half_of}{len(asked)}"))]
     # Two columns are filled in this order, and the line can grow where the rows cannot.
     charts = [large, bars, projects, line, *numbers] if wide else [large, bars, line, projects, *numbers]
-    return {"title": {"day": "The day", "week": "The week", "month": "The month"}[kind], "note": note + (", not read: " + ", ".join(unread) if unread else ""), "charts": charts}
+    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else "", "charts": charts}
 
 
 if __name__ == "__main__":
@@ -139,7 +142,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     size = more[more.index("--png") + 2] if "--png" in more else ""
     wide = int(size.split("x")[0]) > 1500 if size else os.get_terminal_size().columns > 93 if sys.stdout.isatty() else False
-    p = page(kind, int(more[0]) if more and more[0].isdigit() else 0, count.clock(), wide)
+    p = page(kind, int(more[0]) if more and more[0].isdigit() else 0, count.clock(), wide, not size or int(size.split("x")[0]) > 760)
     if "--page" in more:
         print(json.dumps(p, indent=1))
         sys.exit()
