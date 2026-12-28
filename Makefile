@@ -1,0 +1,38 @@
+# make demo to look at it, make run for your own numbers, make test before a merge. Nothing here downloads anything.
+WORK ?=
+LOOK := $(CURDIR)/tmp/look
+
+.PHONY: help setup run demo test lint look film clean
+help:
+	@echo "make setup            say what is there and what is missing"
+	@echo "make demo             the screen with made-up numbers, all keys work"
+	@echo "make run WORK=~/code  the screen with your own, from the folder that has your repositories"
+	@echo "make test             all checks, about a minute"
+	@echo "make lint             whether all files can be read by their programs"
+	@echo "make look             pictures of the screen in six sizes, into tmp/look"
+	@echo "make film             docs/film.webp anew. It needs Pillow"
+	@echo "make clean            what the demo, the checks and the pictures left in tmp"
+
+setup:
+	@checks/setup.sh
+
+demo:
+	@./now demo
+
+run:
+	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
+
+test: lint
+	@checks/now.py && checks/report.py && checks/keys.py
+
+lint:
+	@sh -n now && sh -n checks/setup.sh && python3 -c "import ast, glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py') + glob.glob('*/*.py')]" && echo "all files can be read"
+
+look:
+	@mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test | ./now demo test ground
+
+film:
+	@docs/film.py
+
+clean:
+	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/report tmp/keys

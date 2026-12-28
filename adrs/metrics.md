@@ -1,0 +1,51 @@
+# Metrics: how are we doing now?
+
+The sources are in [how others measure](how-others-measure.md).
+
+## 1. NOW comes first, the report behind it
+
+The first screen answers one question: are we on target in this hour, and what holds us up. "This hour" is always the last 60 minutes, since at five past twelve the hour on the clock says nothing. It is compared with the 60 minutes before and with the same 60 of yesterday. A difference under 15% is "about the same", because so few commits vary that much by chance.
+
+| Word | When |
+|---|---|
+| **On target** | the target or more |
+| **Nearly** | from 80% |
+| **Behind** | less |
+| **Stopped** | no commit in 60 minutes |
+
+The arrows show the same screen for an earlier hour. `d`, `w` and `m` open the report for a day, a week or a month.
+
+**Not taken:** a page of many numbers without an order. It shows everything and says nothing.
+
+## 2. You set the target
+
+`t` asks for the commits of a day, and for hours of rest. An hour's target is the day's, divided by the hours that count. Nights count, since agents do not sleep. In a rest the screen says "Resting" and does not judge. Half an hour after it, only half an hour's target is needed. A new target holds from then on, and earlier days keep the one they had.
+
+**Not taken:** what is left, divided by the time left. It grows with every slow hour until it means nothing. An hour's target by what is usual at that time would call an empty night normal.
+
+## 3. What holds it up is worked out, not guessed
+
+Commits followed the number of sessions at work closely when it was measured. So the screen names the first of these that is true, and on target it says "Nothing" as soon as somebody works:
+
+| It says | When |
+|---|---|
+| **Nobody works,** since when | no session at work |
+| **Too few sessions at work,** how many are needed, how many wait or have no work | fewer than the target needs |
+| **Each session is slow,** with the load of the Mac and the errors | enough sessions, but each makes fewer than usual |
+| **Nothing** | on target |
+
+**The limit:** more sessions went with more commits, but that does not prove that they caused them. Why a session is slow the screen cannot say, since nothing records the wait for a build.
+
+## 4. A program of its own, and a screen of the Phactory Floor
+
+It runs alone in any pane, and the Floor, a plugin of ph, opens it as one of its screens. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
+
+It reads git and ph's log once a minute. There is no server and no database: Grafana would need both, and by itself it knows no git and no waiting. The gauge and the screen are drawn with the 2D engine, and the reports by a charts library of their own.
+
+## How it is verified
+
+- **Made-up hours with known commits and sessions** give the right word and the right cause, one for each row of both tables, for a rest and for a changed target.
+- **Made-up days add up** to their week and month.
+- **An earlier hour** is the same as a count for that very second.
+- **A source that cannot be read** is named, and the word is then "Unknown", never "Stopped".
+- **The keys** are played for real, in a ph of its own.
