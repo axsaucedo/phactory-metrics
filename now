@@ -3,4 +3,4 @@
 here=$(cd "$(dirname "$0")" && pwd)
 engine=${E2D:-$HOME/code/engine-2d/tmp/target/release/e2d}
 [ -x "$engine" ] || { echo "The 2D engine is not built: $engine" >&2; exit 1; }
-exec "$engine" "$here/now.js" "$@"
+exec "$engine" "$here/now.js" ${METRICS_DATA:+"data=$METRICS_DATA"} "$@"

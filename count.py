@@ -3,6 +3,8 @@
 
   count.py            count, write data/now.json and the days that are missing
   count.py --at SEC   the same for an earlier moment, printed and not written
+  count.py --hours SEC   that moment and each full hour before it, 24 in all, in one reading
+  count.py --target N [FROM TO]   from now on N commits a day, with rest between these hours of the clock
 
 Of sessions it reads only times, states and names, never what was said.
 """
@@ -15,7 +17,7 @@ DATA = os.environ.get("METRICS_DATA", HERE + "/data")
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 SHOWN = {"agentic-multiplexer": "ph"}
 HOUR, DAY = 3600, 86400
-FORM = 2  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+FORM = 3  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def git(where, *args):
@@ -40,9 +42,9 @@ def read(path):
 
 
 def repositories(now):
-    """Those with a commit in the last 7 days. Looking through all folders takes seconds, so once an hour is enough."""
+    """Those with a commit in the 8 days before now. Looking through all folders takes seconds, so once an hour is enough."""
     kept = read(DATA + "/repositories.json")
-    if kept and kept["work"] == WORK and 0 <= now - kept["at"] < HOUR:
+    if kept and kept["work"] == WORK and 0 <= time.time() - kept["at"] < HOUR:
         return kept["active"]
     if not os.path.isdir(WORK):
         raise OSError(f"{WORK} cannot be read")
@@ -54,12 +56,12 @@ def repositories(now):
     # A copy made for publishing has the same commits, and the project itself is to give them its name.
     found.sort(key=lambda r: ("/publish/" in r, r))
     active = [r for r in found if git(r, "log", "--all", "-1", f"--since=@{now - 8 * DAY}", "--format=%h") != ""]
-    save(DATA + "/repositories.json", {"at": now, "work": WORK, "active": active})
+    save(DATA + "/repositories.json", {"at": int(time.time()), "work": WORK, "active": active})
     return active
 
 
-def commits(now, since):
-    """Each commit of you once, as (second, project, is it a fix), and the repositories that could not be read."""
+def commits(now, since, hour):
+    """Each commit of you once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
     seen, unread, places = {}, [], repositories(now)
     mine = (git(HERE, "config", "--global", "--get-all", "user.email") or "").split()
     if os.path.exists(DATA + "/me"):  # further addresses of you, as the one that GitHub gives out
@@ -77,17 +79,17 @@ def commits(now, since):
                 seen.setdefault((int(at), title), os.path.basename(r))
     if places and len(unread) == len(places):
         raise OSError("git could not be read")
-    fresh = {p for (at, _), p in seen.items() if at > now - HOUR}
-    done = landed(now, [r for r in places if os.path.basename(r) in fresh], mine)
+    fresh = {p for (at, _), p in seen.items() if at > hour}
+    done = landed(now, hour, [r for r in places if os.path.basename(r) in fresh], mine)
     return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread, done
 
 
-def landed(now, places, mine):
-    """What came to the main branch in the last hour, as [second, project, title], the newest first. Papers and chores are left out."""
+def landed(now, since, places, mine):
+    """What came to the main branch, as [second, project, title], the newest first. Papers and chores are left out."""
     out = {}
     for r in places:
         own = {*mine, *(git(r, "config", "--get-all", "user.email") or "").split()}
-        log = next((o for o in (git(r, "log", b, "--first-parent", f"--since=@{now - HOUR}", f"--until=@{now}", "--format=%ct%x1f%ae%x1f%s") for b in ("main", "master")) if o is not None), "")
+        log = next((o for o in (git(r, "log", b, "--first-parent", f"--since=@{since}", f"--until=@{now}", "--format=%ct%x1f%ae%x1f%s") for b in ("main", "master")) if o is not None), "")
         for line in filter(None, log.split("\n")):
             at, who, title = line.split("\x1f", 2)
             if who in own and not re.match(r"(docs|chore|test|style|ci|build|refactor)[(:!]", title):
@@ -166,6 +168,50 @@ def settings():
         return {k.strip(): int(v) for k, v in (l.split("=") for l in f if "=" in l and not l.startswith("#"))}
 
 
+def target_at(t, s):
+    """The commits a day that were asked for at that moment, and the hours of rest as [from, to] or None."""
+    held = [(day, rest) for since, day, rest in read(DATA + "/targets.json") or [] if since <= t]
+    return held[-1] if held else (s["target"], None)
+
+
+def set_target(now, words):
+    """From now on so many commits a day, and with two hours of the clock a rest between them. Earlier days keep what they had."""
+    try:
+        day, *rest = map(int, words)
+    except ValueError:
+        sys.exit("only whole numbers")
+    if not 1 <= day <= 100000:
+        sys.exit("from 1 to 100,000 commits a day")
+    if len(rest) not in (0, 2):
+        sys.exit("a rest needs two hours, from and to")
+    if any(not 0 <= h <= 24 for h in rest):
+        sys.exit("an hour is from 0 to 24")
+    rest = [h % 24 for h in rest]
+    if rest and rest[0] == rest[1]:
+        sys.exit("a rest cannot begin and end at the same hour")
+    kept = DATA + "/targets.json"
+    if os.path.exists(kept) and read(kept) is None:
+        sys.exit(kept + " cannot be read, so it is left as it is")
+    if (day, rest or None) != tuple(target_at(now, settings())):
+        save(kept, [*(read(kept) or []), [now, day, rest or None]])
+
+
+def rests(t, rest):
+    return bool(rest) and (time.localtime(t).tm_hour - rest[0]) % 24 < (rest[1] - rest[0]) % 24
+
+
+def awake_part(a, b, rest):
+    """How many seconds from a to b are not rest."""
+    if not rest:
+        return b - a
+    total, t = 0, a
+    while t < b:
+        end = min(b, t - t % 900 + 900)  # an hour of the clock begins at a quarter of an hour everywhere
+        total += 0 if rests(t, rest) else end - t
+        t = end
+    return total
+
+
 def against(n, other):
     if not other:
         return "nothing then", 1 if n else 0
@@ -173,82 +219,106 @@ def against(n, other):
     return ("about the same", 0) if abs(d) < 0.15 else (f"{'faster' if d > 0 else 'slower'} by {abs(d):.0%}", 1 if d > 0 else -1)
 
 
-def look(now, live):
-    s = settings()
-    today, target = midnight(now), s["target"] / 24
-    yesterday = midnight(today - HOUR)
+def look(moments, live=False):
+    """How it was at each of these moments, the last one first, all from one reading."""
+    s, now, first = settings(), moments[0], min(moments)
+    today = midnight(now)
     back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not os.path.exists(day_file(d))]
-    out = {"form": FORM, "at": now, "target_day": s["target"], "target_hour": round(target), "usual": s["usual"], "unread": []}
-    clock = lambda t: time.strftime("%H:%M", time.localtime(t))
-
+    made, unread, done, why = None, [], [], ""
     try:
-        made, out["unread"], out["landed"] = commits(now, min([yesterday - HOUR, *back]))
+        made, unread, done = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
     except OSError as e:
-        made = None
-        out |= {"word": "Unknown", "why": str(e)}
-    ls = sessions_now() if live else None
-    asked = waits()
-    if live and asked is not None:  # the longest first, and each session once
-        longest = {}
-        for who, since, left, kind in sorted(asked, key=lambda a: a[1]):
-            if left is None:
-                longest.setdefault(who, [who, since, kind])
-        out["waits"] = list(longest.values())
+        why = str(e)
+    ls, work, errors, silent = sessions_now() if live else None, None, [], ""
     try:
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
     except OSError as e:
-        work = None
-        out |= {"cause": "Unknown", "cause_lines": [f"ph's log cannot be read: {e.strerror or e}"]}
+        silent = f"ph's log cannot be read: {e.strerror or e}"
+    asked = waits()
+    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) for t in moments]
+    # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
+    if made is not None and work is not None and not unread:
+        for d in back:
+            end = midnight(d + DAY + HOUR)
+            day, rest = target_at(end - 1, s)
+            save(day_file(d), {"day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest,
+                               "commits": [c for c in made if d <= c[0] < end],
+                               "sessions": [round(spent(work, t, t + HOUR), 2) for t in range(d, end, HOUR)]})
+    return out
 
-    if made is not None:
+
+def spent(work, a, b):
+    """How many sessions were at work from a to b, on average."""
+    return sum(max(0, min(e, b) - max(s, a)) for _, s, e in work) / (b - a)
+
+
+def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
+    """How it was at now. ls: what ph says of the sessions, only for this very moment."""
+    today, (day, rest) = midnight(now), target_at(now, s)
+    yesterday = midnight(today - HOUR)
+    full = day / ((24 - (rest[1] - rest[0]) % 24 if rest else 24))
+    resting, target = rests(now, rest), full * awake_part(now - HOUR, now, rest) / HOUR
+    out = {"form": FORM, "at": now, "target_day": day, "rest": rest, "target_full": round(full), "target_hour": round(full if resting else max(1, target)), "usual": s["usual"], "unread": unread}
+    clock = lambda t: time.strftime("%H:%M", time.localtime(t))
+
+    if made is None:
+        out |= {"word": "Unknown", "why": why}
+    else:
         times = [c[0] for c in made]
         n = lambda a, b: bisect.bisect_right(times, b) - bisect.bisect_right(times, a)  # after a, until b
         last, before, then = n(now - HOUR, now), n(now - 2 * HOUR, now - HOUR), n(now - DAY - HOUR, now - DAY)
         so_far = n(today - 1, now)
-        hour = [c for c in made if c[0] > now - HOUR]
+        hour = [c for c in made if now - HOUR < c[0] <= now]
         out |= {
-            "word": "On target" if last >= target else "Nearly" if last >= 0.8 * target else "Behind" if last else "Stopped",
+            "word": "Resting" if resting else "On target" if last >= target else "Nearly" if last >= 0.8 * target else "Behind" if last else "Stopped",
             "last": last, "before": before, "before_says": against(last, before), "yesterday": then, "yesterday_says": against(last, then),
-            "today": so_far, "by_midnight": round(so_far + last * (today + DAY - now) / HOUR), "fixes": sum(c[2] for c in hour),
+            "today": so_far, "by_midnight": round(so_far + last * awake_part(now, midnight(today + DAY + HOUR), rest) / HOUR), "fixes": sum(c[2] for c in hour),
             "pace": [n(t - HOUR, t) for t in range(today, now + 1, 900)] + [last], "pace_ends": (now - today) / 900,
             "pace_yesterday": [n(t - HOUR, t) for t in range(yesterday, today + 1, 900)],
+            "landed": [l for l in done if now - HOUR <= l[0] <= now],
         }
         by, was = collections.Counter(c[1] for c in hour), collections.Counter(c[1] for c in made if now - DAY - HOUR < c[0] <= now - DAY)
         out["projects"] = sorted(([p, by[p], was[p]] for p in by | was), key=lambda p: (-p[1], -p[2], p[0]))[:12]
-    if work is not None:
-        spent = lambda a, b: sum(max(0, min(e, b) - max(s, a)) for _, s, e in work) / (b - a)
-        out["sessions"], needed = round(spent(now - HOUR, now), 1), target / s["usual"]
-        busy = sum(e >= now for _, _, e in work)
-        out["needed"] = round(needed, 1)
-        day = [*range(today, now + 1, 900), now]
-        out["at_work"] = [round(spent(t - 900, t), 1) for t in day]
-        if asked is not None:
-            out["waiting"] = [len({a[0] for a in asked if a[1] <= t < (a[2] or now + 1)}) for t in day]
-        if made is not None:
-            out["each"] = round(last / out["sessions"]) if out["sessions"] >= 0.5 else None
-            if not busy:
-                ended = max((e for _, _, e in work), default=None)
-                out |= {"cause": "Nobody works", "cause_lines": [f"since {clock(ended)}" if ended and ended > now - DAY else "for more than a day"]}
-            elif last >= target:
-                out |= {"cause": "Nothing", "cause_lines": [f"{out['sessions']} sessions at work in this hour"]}
-            elif out["sessions"] < needed:
-                out |= {"cause": "Too few sessions at work", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
-            else:
-                load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if live else ""
-                wrong = sum(e > now - HOUR for e in errors)
-                out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
-            if ls and out["cause"] != "Nothing":
-                own = [p for p in ls if p["level"] in ("coordinator", "worker")]
-                who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
-                asks, free = len(who), sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)
-                out["cause_lines"].append(f"{asks} {'waits' if asks == 1 else 'wait'} for you, {free} {'has' if free == 1 else 'have'} no work")
-        # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
-        if made is not None and not out["unread"]:
-            for d in back:
-                end = midnight(d + DAY + HOUR)
-                save(day_file(d), {"day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": s["target"],
-                                   "commits": [c for c in made if d <= c[0] < end],
-                                   "sessions": [round(spent(t, t + HOUR), 2) for t in range(d, end, HOUR)]})
+    if asked is not None:  # the longest first, and each session once
+        longest = {}
+        for who, since, left, kind in sorted(asked, key=lambda a: a[1]):
+            if since <= now and (left is None or now < left):
+                longest.setdefault(who, [who, since, kind])
+        out["waits"] = list(longest.values())
+    if work is None:
+        return out | {"cause": "Unknown", "cause_lines": [silent]}
+
+    out["sessions"], needed = round(spent(work, now - HOUR, now), 1), target / s["usual"]
+    out["needed"] = round(full / s["usual"], 1)
+    quarters = [*range(today, now + 1, 900), now]
+    out["at_work"] = [round(spent(work, t - 900, t), 1) for t in quarters]
+    if asked is not None:
+        out["waiting"] = [len({a[0] for a in asked if a[1] <= t < (a[2] or now + 1)}) for t in quarters]
+    if made is None:
+        return out
+    out["each"] = round(last / out["sessions"]) if out["sessions"] >= 0.5 else None
+    at_work = f"{out['sessions']} sessions at work in this hour"
+    if resting:
+        out |= {"cause": "Nothing", "cause_lines": [f"your hours of rest, until {rest[1]:02}:00", at_work]}
+    elif not any(b <= now <= e for _, b, e in work):
+        ended = max((e for _, _, e in work if e <= now), default=None)
+        out |= {"cause": "Nobody works", "cause_lines": [f"since {clock(ended)}" if ended and ended > now - DAY else "for more than a day"]}
+    elif last >= target:
+        out |= {"cause": "Nothing", "cause_lines": [at_work]}
+    elif out["sessions"] < needed:
+        out |= {"cause": "Too few sessions at work", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
+    else:
+        load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if ls else ""
+        wrong = sum(now - HOUR < e <= now for e in errors)
+        out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
+    if out["cause"] != "Nothing":
+        if ls:
+            own = [p for p in ls if p["level"] in ("coordinator", "worker")]
+            who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
+            asks, free = len(who), sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)
+            out["cause_lines"].append(f"{asks} {'waits' if asks == 1 else 'wait'} for you, {free} {'has' if free == 1 else 'have'} no work")
+        elif out.get("waits"):
+            out["cause_lines"].append(f"{len(out['waits'])} waited for you")
     return out
 
 
@@ -257,7 +327,12 @@ def day_file(d):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--at"]:
-        print(json.dumps(look(int(sys.argv[2]), False)))
+    what, *more = sys.argv[1:] or [""]
+    if what == "--at":
+        print(json.dumps(look([int(more[0])])[0]))
+    elif what == "--hours":
+        print(json.dumps(look([int(more[0]) - i * HOUR for i in range(24)])))
+    elif what == "--target":
+        set_target(int(time.time()), more)
     else:
-        save(DATA + "/now.json", look(int(time.time()), True))
+        save(DATA + "/now.json", look([int(time.time())], True)[0])
