@@ -14,7 +14,7 @@
 | **A question waited** | From a question or a request for a permission to its answer, whoever gave it. The middle value |
 | **Hours of a project** | The hours of its coordinator and of all sessions that it opened. Where nobody is found, the hours are "without a project" |
 
-**Not counted is not zero.** What cannot be read is named, and the word is then "Unknown". A day on which commits came and ph saw hardly a session is a gap in the line of the sessions.
+**Not counted is not zero.** What cannot be read is named, and the word is then "Unknown". If good numbers are there from before, they stay, marked as old with their time and the reason. A day on which commits came and ph saw hardly a session is a gap in the line of the sessions.
 
 **A count of commits says how much moves, not whether it is good.** That is why fixes and the way to main stand beside it.
 

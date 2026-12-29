@@ -87,6 +87,14 @@ check("both have the new ones", (read("one")[1]["at"], read("other")[1]["at"]), 
 # What cannot be read is said
 r = strip(608, 231, METRICS_WORK=BOX + "/nowhere", METRICS_DATA=BOX + "/empty")
 check("without a folder of work it says Unknown, and has no points", (r.returncode, read()[1]["points"], read()[1]["number"]["words"][0]), (0, [], "Unknown"))
+for by, face in ((300, "old, %H:%M"), (90000, "old, %-d %b")):
+    older(by)
+    for h in (66, 231):
+        r, d = strip(608, h, METRICS_WORK=BOX + "/nowhere"), read()[1]
+        words = " ".join(d["number"]["words"])
+        check(f"a count that fails leaves the curve of {by} seconds ago, {h} high", (r.returncode, len(d["points"]) > 95, d["at"], d["old"]), (0, True, now["at"] - by, True))
+        check("  its face says from when", d.get("state"), time.strftime(face, time.localtime(now["at"] - by)))
+        check("  and the box how old, and why", ("5 min ago" if by == 300 else "25 h 00 ago") in words and BOX + "/nowhere cannot be read" in words)
 for args in ((608,), ("wide", 231), (10, 231)):
     r = strip(*args)
     check(f"refused with one line: {args}", (r.returncode, r.stdout, r.stderr.count("\n")), (1, "", 1))

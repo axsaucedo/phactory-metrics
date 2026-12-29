@@ -56,5 +56,6 @@ To start git for each repository was nearly all that a count cost. So what git s
 - **Made-up days add up** to their week and month.
 - **An earlier hour** is the same as a count for that very second.
 - **A source that cannot be read** is named, and the word is then "Unknown", never "Stopped".
+- **A count that fails** leaves the last good numbers. They are marked as old, with their time and the reason.
 - **The keys** are played for real, in a ph of its own.
 - **Each key and each move of the pointer** changes something within 100 ms, also when the work behind it takes long.

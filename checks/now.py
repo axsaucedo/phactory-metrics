@@ -237,6 +237,25 @@ world(5, turns=busy(1))
 shutil.rmtree(BOX + "/work")
 d = count()
 check("without the folder of the work it is unknown and not stopped", (d["word"], "last" in d), ("Unknown", False))
+# A count that fails takes nothing away: neither a minute after a good one, nor when the list of the repositories is over an hour old
+def live(at):
+    count("live", METRICS_NOW=str(at), METRICS_LS=BOX + "/ls.json")
+    with open(BOX + "/data/now.json") as f:
+        return json.load(f), os.path.getsize(BOX + "/data/logs.json")
+
+
+world(5, turns=busy(1))
+with open(BOX + "/ls.json", "w") as f:
+    f.write("[]")
+good, said = live(NOW)
+os.rename(BOX + "/work", BOX + "/away")
+for later in (60, 7200):
+    d, size = live(NOW + later)
+    check(f"a count that fails after {later} seconds leaves the good numbers, their time and what git said", ({k: d.get(k) for k in good} == good, size), (True, said))
+    check("  and says why, and when", (d.get("failed"), d.get("tried")), (BOX + "/work cannot be read", NOW + later))
+os.rename(BOX + "/away", BOX + "/work")
+d, _ = live(NOW)
+check("the next good count takes that away again", (d.get("last"), "failed" in d), (5, False))
 world(5, turns=busy(1))
 repository("broken", some(1, NOW))
 count()

@@ -30,6 +30,10 @@ function curve(pts) {
   return d;
 }
 
+// The moment of now. That of made-up numbers stands still.
+const present = d => made ? d.tried ?? d.at : Date.now() / 1000;
+// From when numbers are: the time, and the day where it is not today.
+const day = s => { const t = new Date(s * 1000); return t.getDate() + " " + t.toLocaleString("en-US", { month: "short" }); };
 const ago = s => { const m = Math.max(0, Math.round(s / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + two(m % 60); };
 
 // d is what is drawn: the live numbers, or those of an earlier hour. f: the size of the letters, larger where there is much room.
@@ -168,10 +172,14 @@ function head(W, right, o = {}) {
 let buttons = [];
 // Only the number and the pace. In a low one without words and hours.
 function drawStrip([W, H]) {
-  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = Date.now() / 1000 - d.at > 900 && !made; f = 22;
+  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = !!d.failed || present(d) - d.at > 900, since = day(d.at) == day(present(d)) ? clock(d.at) : day(d.at); f = 22;
   if (d.last == null) { say(d.word, 14, H / 2 - 18, { fontSize: 26, fontWeight: 700, fill: c }); return writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, left, right, top: t, bottom: b, points: [], number: { left: 0, right: W, words: [d.word, d.why ?? ""] } })); }
-  const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + clock(d.at) : "of " + d.target_hour;
-  if (low) { say(num(d.last), 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c }); say(state, 20 + textWidth(num(d.last), d.last > 999 ? 28 : 40, 700), H / 2 - 8, { fontSize: 18, fill: old ? RED : DIM, width: 70, maxLines: 1 }); }
+  const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + since : "of " + d.target_hour;
+  if (low) {
+    const x = 20 + textWidth(num(d.last), d.last > 999 ? 28 : 40, 700); say(num(d.last), 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c });
+    if (old) { say("old,", x, H / 2 - 21, { fontSize: 17, fill: RED }); say(since, x, H / 2 - 1, { fontSize: 17, fill: RED }); }  // on one line the time would be cut off
+    else say(state, x, H / 2 - 8, { fontSize: 18, fill: DIM, width: 70, maxLines: 1 });
+  }
   else {
     say(num(d.last), 14, H / 2 - 62, { fontSize: d.last > 999 ? 36 : 54, fontWeight: 700, fill: INK }); say(d.word, 15, H / 2 - 2, { fontSize: Math.min(24, 24 * 106 / textWidth(d.word, 24, 700)), fontWeight: 700, fill: c }); say(state, 15, H / 2 + 28, { fontSize: 18, fill: old ? RED : DIM });
     for (let i = 0; i <= 24; i += 6) say(two(i), Math.min(X(i * 4), W - 22), b + 5, { fontSize: 17, align: "center" }); out.push(line({ x1: left, x2: right, y1: b, y2: b, stroke: "#ffffff2e", strokeWidth: 1 }));
@@ -184,7 +192,7 @@ function drawStrip([W, H]) {
   out.push(circle({ x: p[0], y: p[1], r: low ? 5 : 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
   const points = d.pace_yesterday.map((was, i) => i < last ? [X(i), Y(d.pace[i]), quarter(i), "commits: " + num(d.pace[i]), "yesterday: " + num(was), "target: " + num(goal)] : [X(i), Y(was), quarter(i), "yesterday: " + num(was), "target: " + num(goal), "today: not yet"]).filter(q => q[0] < p[0] - 1 || q[0] > p[0] + 1);
   points.push([p[0], p[1], clock(d.at), "commits: " + num(d.last), "yesterday: " + num(d.yesterday), "target: " + num(goal)]); points.sort((a, b) => a[0] - b[0]);
-  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: ["The last 60 minutes", ...sums()] } }));
+  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, state, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } }));
 }
 // What stands behind the number of the last 60 minutes.
 function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
@@ -194,7 +202,7 @@ function draw() {
   const show = () => { const old = stage.children.filter(c => c.id != "tip"); stage.add(...out); if (old.length) stage.remove(...old); tip.toFront(); aim(); };
   if (rep) { drawReport(W, H); return show(); }
   if (!d) { head(W); say(wrong || "Counting. The first time takes about 15 seconds.", 20, 64, { width: W - 32, fill: wrong ? RED : DIM }); foot(W, H); return show(); }
-  const old = !kept && !made && Date.now() / 1000 - d.at > 180, known = d.last != null;
+  const old = !kept && (!!d.failed || present(d) - d.at > 180), known = d.last != null;
   const when = new Date(d.at * 1000), today = when.toDateString() == new Date(live.at * 1000).toDateString();
   if (back) head(W, (reading ? "reading " : "-" + back + " h, ") + (reading ? clock(from - back * 3600) : (today ? "" : when.toDateString().slice(0, 3) + " ") + clock(d.at)), { fill: BLUE, fontWeight: 650 });
   else head(W, (old && counting ? "counting, " : old ? "old, " : "") + clock(d.at), { fill: old && !counting ? RED : DIM });
@@ -217,7 +225,7 @@ function draw() {
 
 // The line at the bottom: the keys of this view.
 function foot(W, H) {
-  const note = wrong || rep?.wrong || (d?.unread?.length ? "Not read: " + d.unread.join(", ") : "");
+  const note = wrong || rep?.wrong || (!back && !rep && d?.failed && "Counting failed: " + d.failed) || (d?.unread?.length ? "Not read: " + d.unread.join(", ") : "");
   if (note) { if (floor) out.push(rect({ x: 0, y: H - 40, width: W, height: 40, fill: "#0d0718" })); return say(note, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 }); }
   if (floor) return;
   const all = [...(made ? [["", "made-up"]] : []), ...(rep ? [["← →", "earlier, later"], ["Backspace", "now"]] : back ? [["← →", "an hour"], ["Backspace", "now"]] : [["Enter", "why, who waits"], ["←", "an hour back"]]), ["q", "ends"]];

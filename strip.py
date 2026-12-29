@@ -86,7 +86,7 @@ if __name__ == "__main__":
             with open(count.DATA + "/counting", "w") as f:
                 fcntl.flock(f, fcntl.LOCK_EX)  # of two at once the second waits, and finds the numbers new
                 if numbers() is None or numbers() > OLD:
-                    count.save(count.DATA + "/now.json", count.look([count.clock()], True)[0])
+                    count.count_now()
             draw(engine, width, height, out)
     except OSError as e:
         sys.exit(str(e))

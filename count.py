@@ -92,11 +92,11 @@ def read(path):
 
 def repositories(now, days=8):
     """Those with a commit in so many days before now. Looking through all folders takes seconds, so once an hour is enough."""
+    if not os.path.isdir(WORK):
+        raise OSError(f"{WORK} cannot be read")
     kept = read(DATA + "/repositories.json") if days == 8 else None
     if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR:
         return kept["active"]
-    if not os.path.isdir(WORK):
-        raise OSError(f"{WORK} cannot be read")
     found = []
     for folder, folders, _ in os.walk(WORK):
         if ".git" in folders:
@@ -401,9 +401,17 @@ def look(moments, live=False):
         save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
         for d in back if not unread else []:
             save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
-    if live:
+    if live and made is not None:
         save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k and os.path.isdir(k.split("\n")[0])})
     return out
+
+
+def count_now():
+    """Counts and writes now.json. Where the commits could not be read, the last good numbers stay with their time, and only say so."""
+    new, kept = look([clock()], True)[0], read(DATA + "/now.json")
+    if "last" not in new and kept and kept.get("form") == FORM and "last" in kept:
+        new = {**kept, "failed": new["why"], "tried": new["at"]}
+    save(DATA + "/now.json", new)
 
 
 def spent(work, a, b):
@@ -522,4 +530,4 @@ if __name__ == "__main__":
     elif what == "--target":
         set_target(clock(), more)
     else:
-        save(DATA + "/now.json", look([clock()], True)[0])
+        count_now()
