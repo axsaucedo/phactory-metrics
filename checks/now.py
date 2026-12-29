@@ -213,6 +213,47 @@ with open(BOX + "/data/targets.json", "w") as f:
     f.write("[[")
 check("a broken list of targets is not written over", ("cannot be read" in ask("300"), os.path.getsize(BOX + "/data/targets.json")), (True, 2))
 
+# The work that is scheduled: what each accepted piece still holds, and the commits that so many hours made in the last day
+def page(name, session="", state="going", guess="", given=None, said=(), ended=None, project="one"):
+    utc = lambda t: time.strftime("%Y-%m-%d %H:%M", time.gmtime(t)) if t else ""
+    os.makedirs(BOX + "/ph/phantom/work", exist_ok=True)
+    with open(f"{BOX}/ph/phantom/work/{name}.md", "w") as f:
+        f.write(f"id: {name}\nproject: {project}\nstate: {state}\nsession: {session}\nguess: {guess}\nstarted: {utc(given)}\nended: {utc(ended)}\n\n## Pieces, each with its check\n\n## Reports\n\n" + "".join(f"- {utc(t)} {what}: made up\n" for t, what in said))
+
+
+def plan():
+    with open(BOX + "/ls.json", "w") as f:
+        f.write("[]")
+    count("live", METRICS_NOW=str(NOW), METRICS_LS=BOX + "/ls.json")
+    with open(BOX + "/data/now.json") as f:
+        return json.load(f).get("scheduled")
+
+
+# In the last day two sessions worked 10 hours together and made 40 commits, so 4 an hour.
+world(30, before=10, turns=[("a", NOW - 6 * 3600, NOW - 60), ("b", NOW - 5 * 3600, NOW - 3600), ("b", NOW - 30 * 60, NOW - 29 * 60 + 60)])
+check("without ph work there is no such line", plan(), None)
+page("aaa", "a", guess=480, given=NOW - 3 * 3600)  # 8 hours, of which 3 are worked
+page("bbb", state="next", guess=120)
+got = plan()
+check("a piece that runs counts what is left of its guess, one that is next all of it", (got["hours"], got["pieces"], got["over"]), (7.0, 2, 0))
+check("and the commits are those that such hours made", (got["each"], got["commits"]), (4.0, 28))
+for name, said in (("ccc", "review"), ("ddd", "done"), ("eee", "question")):
+    page(name, "b", guess=600, given=NOW - 7200, said=[(NOW - 6000, "going"), (NOW - 60, said)])
+page("fff", state="dropped", guess=600)
+with open(BOX + "/ph/phantom/work/skipped.md", "w") as f:
+    f.write("no piece\n")
+page("ggg", state="next", guess=600)
+os.makedirs(BOX + "/ph/phantom/board", exist_ok=True)
+with open(BOX + "/ph/phantom/board/card.json", "w") as f:
+    json.dump({"work": "ggg", "state": "open"}, f)
+check("what waits for you, is done or dropped does not count", plan()["hours"], 7.0)
+page("hhh", state="next", guess="")
+check("one without a guess counts as the usual one of its project", (plan()["pieces"], plan()["hours"]), (3, 17.0))
+os.remove(BOX + "/ph/phantom/work/hhh.md")
+page("iii", "b", state="done", guess=60, given=NOW - 5 * 3600, said=[(NOW - 3 * 3600, "done")], ended=NOW - 3600)  # it still took an hour after its guess
+page("jjj", "b", guess=30, given=NOW - 5 * 3600)
+check("one over its guess counts as long as the finished ones that ran over still took", (plan()["over"], plan()["hours"]), (1, 8.0))
+
 # Back in time: 24 hours in one reading are the same as each by itself
 world(6, before=11, yesterday=4, turns=[("a", NOW - 9000, NOW - 5000), ("b", NOW - 12000, None), ("c", NOW - 80000, NOW - 70000)], errors=[NOW - 9500])
 targets([NOW - 5400, 480, [3, 5]])

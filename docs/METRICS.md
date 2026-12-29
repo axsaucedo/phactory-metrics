@@ -7,6 +7,7 @@
 | **Faster, slower** | Against the 60 minutes before, and the same 60 of yesterday. Under 15% it is "about the same" |
 | **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count |
 | **Needed** | The target of an hour divided by what one session usually makes |
+| **Work scheduled** | What the accepted work of `ph work` still holds, also past midnight. For each piece its guess without what its session has worked on it already. One without a guess counts as the usual one of its project. One over its guess counts as long as finished pieces that ran over still took, in the middle. The commits are what so many hours of work made in the last 24 hours. Pieces that wait for you are left out |
 | **Landed** | What came to `main` or `master`: merges, features and fixes, without papers, tests and chores |
 | **Fixes** | Commits whose title begins with `fix` |
 | **Somebody worked** | Minutes of the clock with at least one session at work |

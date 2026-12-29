@@ -82,12 +82,19 @@ function cause(x, y, w, h) {
   if (nobody && !alone) say(nobody, x + w - 18, y + (h - f * 1.4) / 2, { align: "right", fill: GREEN });
   spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, name, [...(d.cause_lines ?? []), ...(back ? [] : ["Enter or a click: all of it"])]);
 }
+const LINE = () => f * 2.1;  // the height of a card with one line
 function tiles(x, y, w, h) {
-  const tw = (w - 14) / 2, th = (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
+  const plan = d.scheduled, tw = (w - 14) / 2, th = plan ? (h - LINE() - 28) / 2 : (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
   [["Today so far", num(d.today), goal], ["By midnight, at this pace", num(d.by_midnight), goal], ["A session makes", d.each ?? "-", "an hour, usually " + d.usual], ["Fixes in this hour", d.last ? Math.round((d.fixes / d.last) * 100) + "%" : "-", d.fixes + " of " + num(d.last)]].forEach(([a, n, o], i) => {
-    const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
+    const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14 + (plan ? LINE() + 14 : 0)), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
     say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); say(o, tx + at, ty + 6 + f * 1.44, { width: Math.max(30, tw - at - 12), maxLines: 1 });
   });
+  if (!plan) return;
+  // The accepted work by itself, without the commits that are made already.
+  const ty = y + th + 14, hours = num(plan.hours < 10 ? plan.hours : Math.round(plan.hours)), says = hours + " agent hours, about " + num(plan.commits < 100 ? plan.commits : Math.round(plan.commits / 10) * 10) + " commits";
+  const name = "Work scheduled", big = Math.min(f, f * (w - 54) / (textWidth(name, f, 400) + textWidth(says, f, 650)));
+  card(x, ty, w, LINE()); say(name, x + 18, ty + (LINE() - big * 1.4) / 2, { fontSize: big }); say(says, x + w - 18, ty + (LINE() - big * 1.4) / 2, { fontSize: big, align: "right", fill: INK, fontWeight: 650 });
+  spot(x, ty, w, LINE(), { x: x + 1, y: ty + 1, width: w - 2, height: LINE() - 2, round: 14 }, name, ["pieces: " + plan.pieces + (plan.over ? ", " + plan.over + " over their guess" : ""), "an agent hour: " + plan.each + " commits, in the last 24 hours", "without what waits for you"]);
 }
 // The day from left to right, and the lines over it: [values, colour, is it the main one].
 function chart(x, y, w, h, lines, goal, name, tell) {
@@ -211,7 +218,7 @@ function draw() {
     top: { rank: 0, least: cols > 1 ? 210 : 176, draw: gauge }, cause: { rank: 1, least: f * 2.1, draw: cause },
     pace: known && { rank: 2, least: cols > 1 ? 230 : Math.min(520, H * 0.33), grows: true, draw: pace },
     waits: d.waits?.length && { rank: 3, ...lines(d.waits.length, 2, cols > 1 ? 99 : 4), draw: waits },
-    tiles: known && { rank: 4, least: f * 6 + 26, draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3, cols > 1 ? 99 : 6), fills: cols > 1, draw: projects },
+    tiles: known && { rank: 4, least: f * 6 + 26 + (d.scheduled ? LINE() + 14 : 0), draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3, cols > 1 ? 99 : 6), fills: cols > 1, draw: projects },
     sessions: d.at_work && { rank: 6, least: 230, grows: true, draw: sessions }, landed: known && cols > 1 && { rank: 7, ...lines(d.landed.length, 3), fills: true, draw: landed },
   };
   if (cols == 1) delete P.sessions;

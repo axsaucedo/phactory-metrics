@@ -80,7 +80,13 @@ files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "t
                                  "state": "working" if who in at_work else "idle"} for who, p in SESSIONS])}
 names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
          "METRICS_WAITS": BOX + "/waits.json", "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
+utc = lambda ago: time.strftime("%Y-%m-%d %H:%M", time.gmtime(NOW - ago * 60))
+plan = [("aa1", "harbour", "harbour", "going", 240, 50, "going"), ("aa2", "tide-table", "tide-table", "going", 30, 300, "going"), ("aa3", "foghorn", "", "next", 180, None, ""),
+        ("aa4", "harbour", "", "next", 0, None, ""), ("aa5", "tide-table", "tide-table", "going", 600, 90, "review"), ("aa6", "foghorn", "foghorn", "done", 40, 600, "done")]
+for id_, project, session, state, guess, ago, said in plan:
+    files[f"ph/phantom/work/{id_}.md"] = f"id: {id_}\ntitle: Made up\nproject: {project}\nstate: {state}\nsession: {session}\nguess: {guess or ''}\nstarted: {utc(ago) if ago else ''}\nended: {utc(60) if state == 'done' else ''}\n\n## Pieces, each with its check\n\n## Reports\n\n" + (f"- {utc(70 if state == 'done' else 20)} {said}: made up\n" if said else "")
 files["env"] = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in names.items())
+os.makedirs(f"{BOX}/ph/phantom/work", exist_ok=True)
 for name, text in files.items():
     with open(f"{BOX}/{name}", "w") as f:
         f.write(text)

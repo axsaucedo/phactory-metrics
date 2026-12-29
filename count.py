@@ -8,7 +8,7 @@
 
 Of sessions it reads only times, states and names, never what was said.
 """
-import bisect, collections, gzip, json, os, re, subprocess, sys, time, zlib
+import bisect, calendar, collections, glob, gzip, json, os, re, subprocess, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("METRICS_DATA", HERE + "/data")
@@ -294,6 +294,48 @@ def coordinators(rows, ls):
     return project
 
 
+def pieces():
+    """The accepted work, from the pages of ph work, or None where there is none. Of each only its guess in minutes, its times, its session and what was reported when."""
+    stamp = lambda s: calendar.timegm(time.strptime(s, "%Y-%m-%d %H:%M")) if s else None  # they are written in UTC
+    asks = {c.get("work") for f in glob.glob(PH + "/phantom/board/*.json") for c in [read(f)] if isinstance(c, dict) and c.get("state") == "open"}
+    out = []
+    for path in glob.glob(PH + "/phantom/work/*.md"):
+        try:
+            with open(path) as f:
+                text = f.read()
+            head = dict(re.findall(r"^([a-z ]+): (.*)$", text.split("\n## ")[0], re.M))
+            said = sorted((stamp(at), what) for at, what in re.findall(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) (\w+)", text.split("## Reports")[-1], re.M) if what != "piece")
+            out.append({"project": head.get("project", ""), "session": head.get("session", ""), "state": head["state"], "guess": int(head.get("guess") or 0) * 60,
+                        "given": stamp(head.get("started")), "ended": stamp(head.get("ended")), "said": said, "asks": head["id"] in asks})
+        except (OSError, ValueError, KeyError):
+            continue
+    return out or None
+
+
+def scheduled(now, made, work, all_):
+    """What the accepted work still holds: its agent hours, and the commits that so many hours made in the last day. Without the pieces that wait for you."""
+    turns_of, spent_all = collections.defaultdict(list), sum(max(0, min(e, now) - max(b, now - DAY)) for _, b, e in work)
+    for p, b, e in work:
+        turns_of[p].append((b, e))
+    took = lambda p, end: sum(max(0, min(e, end) - max(b, p["given"])) for b, e in turns_of[p["session"]]) if p["given"] else 0
+    middle = lambda v: sorted(v)[len(v) // 2] if v else 0
+    usual = lambda project: middle([p["guess"] for p in all_ if p["guess"] and p["project"] == project] or [p["guess"] for p in all_ if p["guess"]])
+    # A piece over its guess goes on for as long as the finished ones that ran over still took, in the middle, until their first "done".
+    over = middle([x for p in all_ if p["state"] == "done" and p["guess"] and p["given"] and p["ended"]
+                   for x in [took(p, min([at for at, what in p["said"] if what in ("done", "review")] or [p["ended"]])) - p["guess"]] if x > 0])
+    left = []
+    for p in all_:
+        if p["state"] not in ("next", "going") or p["asks"] or p["said"] and p["said"][-1][1] in ("done", "review", "question"):
+            continue
+        rest = (p["guess"] or usual(p["project"])) - took(p, now)
+        left.append((rest if rest > 0 else over, rest <= 0))
+    if not left or spent_all < HOUR:
+        return None
+    each = sum(now - DAY < c[0] <= now for c in made) / (spent_all / HOUR)
+    hours = sum(l for l, _ in left) / HOUR
+    return {"hours": round(hours, 1), "commits": round(hours * each), "pieces": len(left), "over": sum(o for _, o in left), "each": round(each, 1)}
+
+
 def sessions_now():
     """What ph says of each session at this moment, or None."""
     kept = os.environ.get("METRICS_LS")
@@ -393,6 +435,8 @@ def look(moments, live=False):
     rows = waited()
     asked = waits(rows)
     out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) for t in moments]
+    if live and made is not None and work is not None and (all_ := pieces()):
+        out[0]["scheduled"] = scheduled(now, made, work, all_)
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
     if live and made is not None and work is not None:
         # The way to main is read every five minutes, since it costs as much as all the rest.
