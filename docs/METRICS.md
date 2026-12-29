@@ -5,7 +5,8 @@
 | **Commits** | On all branches of all repositories in your folder, by the time they were made. Each once, also if it stands in several copies: the same second and title is the same commit. Merges count |
 | **The word** | The last 60 minutes against a 24th of the day's target: On target, Nearly from 80%, Behind, Stopped without a commit. In your hours of rest it is Resting, and the other hours need more |
 | **Faster, slower** | Against the 60 minutes before, and the same 60 of yesterday. Under 15% it is "about the same" |
-| **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count |
+| **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count. A quiet stretch in the log ends no turn, so hours in which the Mac slept in the middle of one are in it, and it is at most so much |
+| **Wait for you** | Sessions with a question or a request for a permission that came to you, also those that are closed since. What the phantom held back does not count |
 | **Needed** | The target of an hour divided by what one session usually makes |
 | **Work scheduled** | What the accepted work of `ph work` still holds, also past midnight. For each piece its guess without what its session has worked on it already. One without a guess counts as the usual one of its project. One over its guess counts as long as finished pieces that ran over still took, in the middle. The commits are what so many hours of work made in the last 24 hours. Pieces that wait for you are left out |
 | **Landed** | What came to `main` or `master`: merges, features and fixes, without papers, tests and chores |

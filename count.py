@@ -218,8 +218,12 @@ def log_lines(since):
 
 
 def turns(now, awake, since=None):
-    """When each session was at work, as (session, from, to), from ph's log of the last nine days or since a moment. awake: those at work now by ph, or None."""
+    """When each session was at work, as (session, from, to), from ph's log of the last nine days or since a moment. awake: those at work now by ph, or None.
+
+    A stretch without a line ends no turn: the log is quiet when nothing changes, and when the Mac sleeps. What a session says next decides. If it
+    begins to work again, its turn had ended before the stretch, and else it went on. So a turn may hold hours in which the Mac slept."""
     out, open_, errors, last, restart = [], {}, [], None, 0
+    quiet = {}  # of an open turn, the last line before the latest such stretch
     for line in log_lines(since or now - 9 * DAY):
         try:
             r = json.loads(line)
@@ -228,14 +232,19 @@ def turns(now, awake, since=None):
             continue
         if t > now:
             break
-        if last and t - last > 120:  # ph itself was away
-            out += [(p, s, last) for p, s in open_.items()]
+        if r.get("op") == "start":  # a new ph, and no turn goes on from before
+            out += [(p, s, last) for p, s in open_.items() if last]
             open_.clear()
+        elif last and t - last > 120:
+            quiet.update(dict.fromkeys(open_, last))
         last = t
         if r.get("op") == "restart":
             restart = t
         if "op" not in r and "state" in r:
             if r["state"] == "working":
+                if who in open_ and who in quiet:
+                    out.append((who, open_.pop(who), quiet[who]))
+                quiet.pop(who, None)
                 open_.setdefault(who, t)
             elif who in open_:
                 out.append((who, open_.pop(who), t))
@@ -247,7 +256,7 @@ def turns(now, awake, since=None):
         raise OSError("ph's log is empty")
     for p, s in open_.items():
         # A turn that a restart of ph cut has no end in the log.
-        out.append((p, s, now if awake is None or p in awake else max(s, restart)))
+        out.append((p, s, now if awake is None or p in awake else max(s, restart, quiet.get(p, 0))))
     return [x for x in out if x[0] != "phantom" and x[2] > x[1]], errors
 
 
@@ -265,8 +274,10 @@ def waits(rows):
     """Who waits for you and who did, as (session, from, to or None, what for). Never what they asked. None if ph does not say."""
     what = lambda r: {"permission": "a permission", "hangs": "it hangs"}.get(r["kind"], "a question")
     try:
-        there = lambda r: r["group"] == "holds" and r["pane"] not in ("", "phantom")
-        return [(r["pane"], r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(r["pane"], r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
+        # ph empties pane once it is closed, and who stays. What the phantom held was never yours.
+        name = lambda r: r["pane"] or r.get("who") or ""
+        there = lambda r: r["group"] == "holds" and name(r) and "phantom" not in (r["pane"], r.get("who")) and not r.get("held")
+        return [(r["pane"], r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(name(r), r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
     except (TypeError, KeyError):
         return None
 

@@ -213,6 +213,30 @@ with open(BOX + "/data/targets.json", "w") as f:
     f.write("[[")
 check("a broken list of targets is not written over", ("cannot be read" in ask("300"), os.path.getsize(BOX + "/data/targets.json")), (True, 2))
 
+# A quiet stretch in ph's log ends no turn by itself: what the session says next decides
+def quiet(*rows, gap=(NOW - 2700, NOW - 1500)):
+    """One session at work from 50 minutes ago, a log that says something each minute but in the gap, and then these rows."""
+    world(1)
+    every = [(t, {"op": "version"}) for t in range(NOW - 7200, NOW + 1, 60) if not gap or not gap[0] < t < gap[1]]
+    with open(BOX + "/ph/log.jsonl", "w") as f:
+        f.writelines(json.dumps({"t": t * 1000, **r}) + "\n" for t, r in sorted([*every, (NOW - 3000, {"pane": "a", "state": "working"}), *rows], key=lambda r: r[0]))
+    return count()["sessions"]
+
+
+done = (NOW - 1200, {"pane": "a", "state": "done"})
+check("a turn that ends after a quiet stretch went on through it", quiet(done), 0.5)
+check("one that begins again after it had ended before it", quiet((NOW - 1500, {"pane": "a", "state": "working"}), done), 0.2)
+check("a start of ph ends a turn at the last line before it", quiet((NOW - 1501, {"op": "start"}), done), 0.1)
+check("also without a quiet stretch", quiet((NOW - 2690, {"op": "start"}), done, gap=None), 0.1)
+check("and one that says nothing more is still at work", quiet(), 0.8)
+
+# ph empties the name of a pane that is closed and keeps who it was. What the phantom held was never yours.
+world(1)
+with open(BOX + "/waits.json", "w") as f:
+    json.dump({"open": [], "past": [{"pane": p, "who": w, "since": NOW - 1000, "left": NOW - 800, "kind": "needs", "group": "holds", "held": h}
+                                    for p, w, h in (("open", "open", 0), ("", "closed", 0), ("", "phantom", 0), ("held", "held", NOW - 990), ("", "", 0))]}, f)
+check("who waited counts also when the session is closed since, and not what the phantom held", count()["waiting"][-3], 2)
+
 # The work that is scheduled: what each accepted piece still holds, and the commits that so many hours made in the last day
 def page(name, session="", state="going", guess="", given=None, said=(), ended=None, project="one"):
     utc = lambda t: time.strftime("%Y-%m-%d %H:%M", time.gmtime(t)) if t else ""
