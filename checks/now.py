@@ -369,6 +369,16 @@ check("yesterday has its commits and its target, and no sessions, since the log 
 before = os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns
 count("live", METRICS_LS=BOX + "/ls.json")
 check("a day that is kept is not written again", os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns, before)
+# But a question of its evening may be answered the next day.
+with open(BOX + "/waits.json") as f:
+    rows = json.load(f)
+rows["past"].append({"pane": "", "who": "late", "since": start - 3600, "left": start + 60, "kind": "needs", "group": "holds"})
+with open(BOX + "/waits.json", "w") as f:
+    json.dump(rows, f)
+count("live", METRICS_LS=BOX + "/ls.json")
+with open(f"{BOX}/data/days/{kept[-1]}") as f:
+    late = json.load(f)
+check("a question that is answered after midnight comes into its day, and nothing else changes", (late["asked"], {**late, "asked": 0} == {**day, "asked": 0}), ([61.0], True))
 
 shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again

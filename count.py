@@ -456,6 +456,11 @@ def look(moments, live=False):
         save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
         for d in back if not unread else []:
             save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
+    # A question may be answered days after its own, and only then it is known how long it waited.
+    for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and rows else []:
+        kept, asked_then = kept_day(d), sorted(answers(rows, d, midnight(d + DAY + HOUR)))
+        if kept and len(asked_then) > len(kept["asked"]):
+            save(day_file(d), kept | {"asked": asked_then})
     if live and made is not None:
         save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k and os.path.isdir(k.split("\n")[0])})
     return out
