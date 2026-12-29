@@ -379,6 +379,12 @@ count("live", METRICS_LS=BOX + "/ls.json")
 with open(f"{BOX}/data/days/{kept[-1]}") as f:
     late = json.load(f)
 check("a question that is answered after midnight comes into its day, and nothing else changes", (late["asked"], {**late, "asked": 0} == {**day, "asked": 0}), ([61.0], True))
+with open(f"{BOX}/data/days/{kept[-1]}", "w") as f:  # as a version before this one has kept it, when ph's log still had that day
+    json.dump(day | {"form": 0, "sessions": [2] * 24, "active": 600, "hours": {"one": 48}, "to_main": [5, 7], "asked": [3, 90]}, f)
+count("live", METRICS_LS=BOX + "/ls.json")
+with open(f"{BOX}/data/days/{kept[-1]}") as f:
+    anew = json.load(f)
+check("a day that is counted anew for another form keeps what ph no longer has", [anew["form"] == day["form"], *(anew[k] for k in ("sessions", "active", "hours", "to_main", "asked"))], [True, [2] * 24, 600, {"one": 48}, [5, 7], [3, 90]])
 
 shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again
