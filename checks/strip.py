@@ -66,7 +66,9 @@ seen, going = [], True
 
 
 def watch():
-    while going:
+    last = False
+    while not last:
+        last = not going  # once more after both have ended, or the last drawing could be missed
         try:
             seen.append((os.stat(BOX + "/data/now.json").st_ino, read("one")[1]["at"]))
         except (OSError, ValueError) as e:
@@ -83,6 +85,18 @@ t.join()
 check("older ones are drawn at once, and then counted anew", sorted({a for _, a in seen}), [now["at"] - 300, now["at"]])
 check("two at once count only once", len({i for i, _ in seen}), 2)
 check("both have the new ones", (read("one")[1]["at"], read("other")[1]["at"]), (now["at"], now["at"]))
+
+# While one strip draws the old numbers another may have counted. This engine brings that about: after its first drawing the new numbers are there.
+older(300)
+beside = os.path.dirname(os.path.dirname(subprocess.run(["git", "-C", ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip()))
+engine = next(e for e in (os.environ.get("E2D"), shutil.which("e2d"), *(f"{beside}/{d}/tmp/target/release/e2d" for d in ("phantom-engine", "engine-2d"))) if e and os.path.exists(e))
+with open(BOX + "/fresh", "w") as f:
+    json.dump(now, f)
+with open(BOX + "/engine", "w") as f:
+    f.write(f"#!/bin/sh\n'{engine}' \"$@\"; code=$?\n[ -e '{BOX}/fresh' ] && mv '{BOX}/fresh' '{BOX}/data/now.json'\nexit $code\n")
+os.chmod(BOX + "/engine", 0o755)
+strip(608, 231, E2D=BOX + "/engine")
+check("numbers that another strip counted meanwhile are drawn too", read()[1]["at"], now["at"])
 
 # What cannot be read is said
 r = strip(608, 231, METRICS_WORK=BOX + "/nowhere", METRICS_DATA=BOX + "/empty")

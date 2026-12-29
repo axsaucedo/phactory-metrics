@@ -64,6 +64,14 @@ def draw(engine, width, height, out):
                 os.remove(mine + left)
 
 
+def written():
+    """When the numbers were written, to see whether there are others since."""
+    try:
+        return os.stat(count.DATA + "/now.json").st_mtime_ns
+    except OSError:
+        return None
+
+
 def numbers():
     """How old the numbers are, in seconds, or None if there are none of this version."""
     kept = count.read(count.DATA + "/now.json")
@@ -80,13 +88,16 @@ if __name__ == "__main__":
     try:
         os.makedirs(count.DATA, exist_ok=True)
         os.makedirs(os.path.dirname(out), exist_ok=True)
+        drawn = None
         if numbers() is not None:
+            drawn = written()
             draw(engine, width, height, out)
         if numbers() is None or numbers() > OLD:
             with open(count.DATA + "/counting", "w") as f:
                 fcntl.flock(f, fcntl.LOCK_EX)  # of two at once the second waits, and finds the numbers new
                 if numbers() is None or numbers() > OLD:
                     count.count_now()
+        if written() != drawn:  # also if another strip counted while this one drew
             draw(engine, width, height, out)
     except OSError as e:
         sys.exit(str(e))
