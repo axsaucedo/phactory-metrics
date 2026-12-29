@@ -8,7 +8,7 @@ A screen in the terminal that says how coding agents do now, and the reports beh
 - **Of sessions only times, states and names,** never what was said.
 - **Only made-up data in the repository:** in checks, pictures and texts. What was counted stands in `data/`, which git ignores. `checks/clean.py` looks for paths, addresses and projects of your own Mac: run it before a commit.
 - **An open screen loads `now.js` anew when it changes.** So raise `FORM` in `count.py` and `now.js` together when what is written changes its form, and `DAY_FORM` for the files of the days.
-- **Counting runs once a minute, all day.** Measure what a change costs, with a hundred repositories in mind.
+- **Counting runs once a minute, all day.** Measure what a change costs, with many repositories in mind.
 - **Never weaken, skip or delete a check to make it pass.** After a change of the look, `make look`, and then look at each picture.
 - **Never touch the ph that is in use.** `checks/keys.py` starts one of its own and ends it by its process id.
 - **Commit eagerly, in small steps,** with a conventional subject and a body that says why and how it was checked.

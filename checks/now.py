@@ -227,6 +227,13 @@ os.remove(BOX + "/ph/log.jsonl")
 d = count()
 check("without ph's log the word holds and the cause is unknown", (d["word"], d["cause"], d["cause_lines"]), ("Behind", "Unknown", ["ph's log cannot be read: No such file or directory"]))
 world(5, turns=busy(1))
+torn = "log-" + time.strftime("%Y-%m-%d", time.gmtime(NOW - 86400)) + ".jsonl.gz"
+for what, data in (("cut short", gzip.compress(b"x" * 9999)[:-12]), ("broken inside", gzip.compress(b"")[:10] + b"\xff" * 30)):
+    with open(f"{BOX}/ph/{torn}", "wb") as f:
+        f.write(data)
+    d = count() or {}
+    check(f"a packed day that is {what} is named, and the commits still count", (d.get("last"), d.get("cause_lines")), (5, [f"ph's log cannot be read: {torn} is broken"]))
+world(5, turns=busy(1))
 shutil.rmtree(BOX + "/work")
 d = count()
 check("without the folder of the work it is unknown and not stopped", (d["word"], "last" in d), ("Unknown", False))
@@ -236,6 +243,21 @@ count()
 os.remove(BOX + "/work/broken/.git/HEAD")
 d = count()
 check("one repository that cannot be read is named", (d["last"], d["unread"]), (5, ["broken"]))
+
+# What a repository holds decides nothing but its own numbers
+world(5, turns=busy(1))
+one = BOX + "/work/one"
+raw = lambda *a, say=b"": subprocess.run(["git", "-C", one, *a], input=say, capture_output=True, check=True).stdout.decode().strip()
+who = f"Me <{ME}> {NOW - 60} +0000"
+with open(BOX + "/says", "w") as f:
+    f.write(f"#!/bin/sh\ntouch '{BOX}/started'\nexit 1\n")
+os.chmod(BOX + "/says", 0o755)
+raw("config", "log.showSignature", "true"), raw("config", "gpg.program", BOX + "/says")
+raw("update-ref", "refs/heads/signed", raw("hash-object", "-t", "commit", "-w", "--stdin", say=f"tree {raw('rev-parse', 'main^{tree}')}\nauthor {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n made up\n -----END PGP SIGNATURE-----\n\nfeat: signed\n".encode()))
+raw("update-ref", "refs/heads/odd", raw("hash-object", "-t", "commit", "-w", "--stdin", say=f"tree {raw('rev-parse', 'main^{tree}')}\nauthor {who}\ncommitter {who}\n\nfeat: one\rtwo\n".encode()))
+check("a title with a carriage return in it is one commit as any other", (count() or {}).get("last"), 7)
+raw("update-ref", "-d", "refs/heads/odd")
+check("a signed commit counts, and no program of its repository starts", (count()["last"], os.path.exists(BOX + "/started")), (6, False))
 
 # Live: ph's own word, and the days that are kept
 now = int(time.time())
@@ -265,5 +287,36 @@ count("live", METRICS_LS=BOX + "/ls.json")
 check("a day that is kept is not written again", os.stat(f"{BOX}/data/days/{kept[-1]}").st_mtime_ns, before)
 
 shutil.rmtree(BOX)
+# What git said is kept until something changes, and then it is asked again
+world(3)
+repository("two", some(4, NOW, "feat: another"))
+one, live = BOX + "/work/one", lambda: (count("", METRICS_NOW=str(NOW)), json.load(open(BOX + "/data/now.json")))[1]
+once = {"GIT_AUTHOR_DATE": f"{NOW - 60} +0000", "GIT_COMMITTER_DATE": f"{NOW - 60} +0000", "GIT_AUTHOR_NAME": "Me", "GIT_COMMITTER_NAME": "Me", "GIT_AUTHOR_EMAIL": ME, "GIT_COMMITTER_EMAIL": ME}
+do = lambda *a, **e: subprocess.run(["git", "-C", one, *a], check=True, capture_output=True, text=True, env={**os.environ, **once, **e}).stdout.strip()
+live()
+with open(BOX + "/trace", "w"):
+    pass
+first = live()["last"]
+count("", METRICS_NOW=str(NOW), GIT_TRACE=BOX + "/trace")
+with open(BOX + "/trace") as f:
+    check("where nothing changed git is not asked", (first, sum(" log " in l for l in f)), (7, 0))
+tree = do("rev-parse", "main^{tree}")
+do("update-ref", "refs/heads/main", do("commit-tree", tree, "-p", "main", "-m", "feat: one more"))
+check("a new commit counts at once", (live()["last"], live()["landed"][0][2]), (8, "one more"))
+do("update-ref", "refs/heads/feat/deep/branch", do("commit-tree", tree, "-p", "main", "-m", "feat: on a branch"))
+check("one on a new branch too", live()["last"], 9)
+do("pack-refs", "--all")
+check("packed refs change no number", live()["last"], 9)
+do("update-ref", "refs/heads/feat/deep/branch", do("commit-tree", tree, "-p", "main", "-m", "feat: a third", "-m", "x"))
+check("a rewritten commit takes the place of the old one", live()["last"], 9)
+do("branch", "-D", "feat/deep/branch")
+check("a branch that goes takes its commit along", live()["last"], 8)
+do("update-ref", "refs/heads/main", do("commit-tree", tree, "-p", "main", "-m", "feat: by another address", GIT_AUTHOR_EMAIL="second@example.test"))
+check("one by an address that is not yours does not count", live()["last"], 8)
+do("config", "user.email", "second@example.test")
+check("and does once the repository has it", live()["last"], 9)
+with open(BOX + "/data/logs.json", "w") as f:
+    f.write('{"half')
+check("a broken memory is no end of it", live()["last"], 9)
 print("all right" if not failed else f"{failed} wrong")
 sys.exit(failed > 0)

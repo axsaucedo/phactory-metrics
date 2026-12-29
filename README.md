@@ -66,7 +66,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 55 checks of the words, the causes, the target, hours of rest and earlier hours.
+- `checks/now.py`: 64 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 30 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.

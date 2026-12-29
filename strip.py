@@ -2,12 +2,12 @@
 """The pace over the day as a strip, for the top of the Phactory Floor. now strip WIDTH HEIGHT OUT calls it.
 
 It writes OUT.rgba, WIDTH times HEIGHT pixels with a clear ground, and OUT.json, where the points are and what stands behind them. At
-once from the numbers that are there, and if they are older than 290 seconds it counts and writes both again. Each is swapped in whole.
+once from the numbers that are there, and if they are older than 240 seconds it counts and writes both again. Each is swapped in whole.
 """
 import fcntl, json, os, subprocess, sys, zlib
 import count
 
-OLD = 290
+OLD = 240
 
 
 def pixels(png):
