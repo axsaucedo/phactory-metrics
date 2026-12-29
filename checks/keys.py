@@ -13,7 +13,7 @@ for d in ("work/one", "ph", "data", "bin"):
     os.makedirs(f"{BOX}/{d}")
 now = int(time.time())
 env = {k: v for k, v in os.environ.items() if not k.startswith("PH_")} | {
-    "PH_DIR": BOX + "/ph", "PH_SOCK": SOCK, "PH_NOTIFY_DRY": BOX + "/banners", "PH_CAFFEINATE": "/usr/bin/true", "PH_NO_PHANTOM": "1", "PH_DEFAULT_CMD": "/bin/sh",
+    "PH_DIR": BOX + "/ph", "PH_STORES": BOX, "PH_SOCK": SOCK, "PH_NOTIFY_DRY": BOX + "/banners", "PH_CAFFEINATE": "/usr/bin/true", "PH_NO_PHANTOM": "1", "PH_DEFAULT_CMD": "/bin/sh",
     "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/log", "METRICS_DATA": BOX + "/data", "METRICS_WAITS": BOX + "/waits.json",
     "GIT_CONFIG_GLOBAL": BOX + "/gitconfig", "PATH": BOX + "/bin:" + os.environ["PATH"]}
 
