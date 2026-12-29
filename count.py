@@ -566,10 +566,12 @@ def day_of(d, end, s, made, work, rows, project, landings, kept=None):
         active.update(range(int(b - d) // 60, int(e - d - 0.001) // 60 + 1))  # each minute of the clock in which somebody worked
     # Before ph's log begins, or where commits came and ph saw hardly a session, they worked outside of ph: not counted, and not none.
     seen = bool(work) and end > min(b for _, b, _ in work) and len(mine) <= 100 * sum(hours.values())
-    return {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine,
-            "sessions": [round(spent(turns, t, min(t + HOUR, end)), 2) for t in range(d, end, HOUR)] if seen else None,
-            "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
-            "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
+    new = {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine,
+           "sessions": [round(spent(turns, t, min(t + HOUR, end)), 2) for t in range(d, end, HOUR)] if seen else None,
+           "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
+           "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
+    # A day that is counted anew, for a new form of its file, keeps what ph's log and git no longer say.
+    return new | {k: old[k] for k in ("sessions", "active", "hours", "to_main", "asked") if old.get(k) and not new[k]}
 
 
 def kept_day(d):
