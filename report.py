@@ -18,9 +18,20 @@ KEPT = 37  # days: a month, and the week before it
 
 def read_days(now):
     """The last days by their midnight, today among them, the moment until which today is counted, and what could not be read."""
+    days, until, unread = kept_days(now)
+    for d in filter(None, days.values()):
+        d["all"], d["commits"] = d["commits"], [c for c in d["commits"] if count.counts(c)]
+    return days, until, unread
+
+
+def kept_days(now):
+    """The same with all commits, also those that are not on the main branch at GitHub."""
     today = count.midnight(now)
     days = {d: count.kept_day(d) for d in (count.midnight(today - i * count.DAY + count.HOUR) for i in range(1, KEPT))}
     kept, missing, unread = count.read(count.DATA + "/today.json"), [d for d in days if not days[d]], []
+    if any(d and not d["github"] for d in days.values()) and count.hub():  # kept before GitHub was read
+        names = count.names_there(count.repositories(now, KEPT + 8))
+        days = {d: day if not day or day["github"] else count.follow(d, day, names) for d, day in days.items()}
     fresh = kept and kept.get("form") == count.DAY_FORM and kept["day"] == time.strftime("%Y-%m-%d", time.localtime(now)) and now - kept["until"] < 180
     if fresh and not missing:
         return days | {today: kept}, kept["until"], unread
@@ -39,7 +50,7 @@ def read_days(now):
         end = now if d == today else count.midnight(d + count.DAY + count.HOUR)
         days[d] = count.day_of(d, end, s, made, work, rows, project, landings)
         if d != today and not unread:
-            count.save(count.day_file(d), days[d])
+            count.keep(d, days[d])
     return days, now, unread
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Counts how the factory does now, from git and ph's log. Writes data/now.json, which now.js shows, and keeps each finished day.
+"""Counts how the factory does now, from git, from what github.py read, and from ph's log. Writes data/now.json, which now.js shows, and keeps each finished day.
 
   count.py            count, write data/now.json and the days that are missing
   count.py --at SEC   the same for an earlier moment, printed and not written
@@ -8,7 +8,7 @@
 
 Of sessions it reads only times, states and names, never what was said.
 """
-import bisect, calendar, collections, glob, gzip, json, os, re, subprocess, sys, time, zlib
+import bisect, calendar, collections, functools, glob, gzip, json, os, re, shutil, subprocess, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("METRICS_DATA", HERE + "/data")
@@ -31,8 +31,14 @@ SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it
 PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
-DAY_FORM = 2  # the same for the file of a finished day
-FORM = 4  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+# The same for the file of a finished day. One that is counted anew for it keeps what it has: its hours, and all commits, waits and ways to main.
+# So to raise it adds what is new, and mends no hours that were wrong.
+DAY_FORM = 3
+FORM = 5  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+
+# Where a commit is, by the first that fits: on the main branch at GitHub, on a main branch here alone, on a side branch at GitHub, on one here alone.
+# Those of a repository that stands apart are kept too, and count nowhere.
+PUSHED, MAIN, SIDE, UNPUSHED, APART = range(5)
 
 
 def clock():
@@ -61,12 +67,17 @@ def refs(r):
 LOGS = {}
 
 
-def log(r, since, *how):
-    """git log from a moment on, and maybe some hours before it. What it said is kept until the refs change, since to start git for each repository is what a count costs."""
+def logs():
+    """What git said before, by data/logs.json."""
     if not LOGS:
         LOGS.update(read(DATA + "/logs.json") or {"": 0})
+    return LOGS
+
+
+def log(r, since, *how):
+    """git log from a moment on, and maybe some hours before it. What it said is kept until the refs change, since to start git for each repository is what a count costs."""
     key, now = "\n".join([r, *how]), refs(r)
-    kept = LOGS.get(key)
+    kept = logs().get(key)
     if kept and kept[0] == now and 0 <= since - kept[1] < DAY:
         return kept[2]
     out = git(r, "log", "--no-show-signature", *how, f"--since=@{since}")  # to check one would start a program that the repository names
@@ -118,41 +129,151 @@ def owner():
     return mine + lines("me")  # further ones, as the one that GitHub gives out
 
 
-def addresses(r):
-    """The addresses of one repository, looked up again when its settings change."""
+def says(r):
+    """The addresses of one repository, and its names at GitHub. Looked up again when its settings change."""
     try:
         now = os.stat(r + "/.git/config").st_mtime_ns
     except OSError:
-        return []
-    kept = LOGS.get(r)
-    if not kept or kept[0] != now:
-        kept = LOGS[r] = [now, (git(r, "config", "--get-all", "user.email") or "").split()]
-    return kept[1]
+        return [], []
+    kept = logs().get(r)
+    if not kept or kept[0] != now or len(kept) < 3:
+        said = [l.split(" ", 1) for l in (git(r, "config", "--get-regexp", r"^(user\.email|remote\..*\.url)$") or "").split("\n") if " " in l]
+        there = [re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", v) for k, v in said if k != "user.email"]
+        kept = LOGS[r] = [now, [v for k, v in said if k == "user.email"], [m[1] for m in there if m]]
+    return kept[1], kept[2]
+
+
+def addresses(r):
+    return says(r)[0]
+
+
+def is_apart(name):
+    """Whether the commits of a repository of this name count nowhere: those in the line apart of settings.conf."""
+    return name in str(settings().get("apart", "")).split()
+
+
+@functools.cache
+def found():
+    """What github.py wrote."""
+    return read(DATA + "/github.json") or {}
+
+
+def hub():
+    """The same, or {} as long as GitHub was never read whole."""
+    return found() if "at" in found() else {}
+
+
+def ask_github():
+    """Starts github.py beside this, at most every five minutes. Nobody waits for it: the next count has what it finds."""
+    if settings().get("github") and not 0 <= clock() - (found().get("tried", 0)) < 300:
+        subprocess.Popen([sys.executable, HERE + "/github.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def from_github(now):
+    """What the screen says of GitHub: whether the main number is that of GitHub, and a line where that is not as it should be."""
+    name, kept = settings().get("github"), found()
+    if hub():
+        late = now - kept["at"] > 900
+        why = "" if not late else "no line github in settings.conf" if not name else kept.get("failed")
+        return {"read": True, "at": kept["at"], "unread": kept.get("unread", []), "says": time.strftime("GitHub is as of %-d %b %H:%M", time.localtime(kept["at"])) + (": " + why if why else "") if late else ""}
+    return {"read": False, "unread": [], "says": "Without a line github in settings.conf, the main branches on this Mac count" if not name else "GitHub is not read yet: " + kept.get("failed", "the first time takes some minutes")}
+
+
+def counts(c):
+    """Whether a commit is in the main number. As long as GitHub was never read, that is what is on a main branch here."""
+    return c[3] <= (PUSHED if hub() else MAIN)
+
+
+def at_github(since, until, names):
+    """What GitHub has of a time, as {(second, title): [kind, project, on the main branch of how many repositories]}. names: how a repository there is called here."""
+    out = {}
+    for name, r in hub().get("repos", {}).items():
+        short = name.split("/")[1]
+        apart, short = is_apart(short), names.get(name, SHOWN.get(short, short))
+        for where in (PUSHED, SIDE):
+            kind = APART if apart else where
+            for at, title in r["main" if where == PUSHED else "side"]:
+                if since <= at <= until:
+                    was = out.get((at, title), [9, "", 0])
+                    out[at, title] = [*([kind, short] if kind < was[0] else was[:2]), was[2] + (kind == PUSHED)]
+    return out
+
+
+def names_there(places):
+    """How a repository at GitHub is called here, by the first of its copies."""
+    out = {}
+    for r in places:
+        for name in says(r)[1]:
+            out.setdefault(name, SHOWN.get(os.path.basename(r), os.path.basename(r)))
+    return out
+
+
+def commit(at, title, project, kind):
+    """One commit as it is kept: with a short sign for its title, so that it is found again and its words are not kept."""
+    return [at, project, bool(re.match(r"fix[(:!]", title)), kind, f"{zlib.crc32(title.encode()):08x}"]
+
+
+def joined(old, new):
+    """The commits of a day by a new count, and those that only the old one still knows. None gets a lesser place than it had."""
+    out = {(c[0], c[4]): list(c) for c in new}
+    fresh, unsigned = dict(out), []
+    for c in old:
+        if len(c) < 5 or not c[4]:
+            unsigned.append(c)
+            continue
+        now = fresh.pop((c[0], c[4]), c)
+        out[c[0], c[4]] = [*c[:3], now[3] if APART in (c[3], now[3]) else min(c[3], now[3]), c[4]]
+    # Before form 3 a commit had no sign. There its second and whether it is a fix have to do, and first of all the same project.
+    free = collections.defaultdict(list)
+    for c in fresh.values():
+        free[c[0], c[2]].append(c)
+    for same in (True, False):
+        left = []
+        for c in unsigned:
+            found = next((n for n in free[c[0], c[2]] if n[1] == c[1] or not same), None)
+            if found:
+                free[c[0], c[2]].remove(found)
+                found[1] = c[1]
+            else:
+                left.append(c)
+        unsigned = left
+    return sorted([*out.values(), *([*c[:3], c[3] if len(c) > 3 else APART if is_apart(c[1]) else UNPUSHED, ""] for c in unsigned)])
 
 
 def commits(now, since, hour, days=8):
-    """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
+    """Each commit of yours once, as commit() gives it, the repositories that could not be read, and what landed since hour."""
     seen, unread, places, mine, titles = {}, [], repositories(now, days), owner(), {}
+    there = at_github(since, now, names_there(places))
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
-        out = log(r, since - DAY, "--all", "--format=%at%x1f%ae%x1f%s")
-        if out is None:
+        how = ("--format=%at%x1f%ae%x1f%s", "--all")
+        out, sides = log(r, since - DAY, *how), log(r, since - DAY, *how, "--not", "--branches=mai[n]", "--branches=maste[r]")
+        if out is None or sides is None:
             unread.append(os.path.basename(r))
             continue
-        own = {*mine, *addresses(r)}
-        copy = is_copy(r)
-        for line in filter(None, out.split("\n")):
+        own, name, copy, apart = {*mine, *addresses(r)}, os.path.basename(r), is_copy(r), is_apart(os.path.basename(r))
+        # The same commit may be on a side branch as well, by an older copy of itself.
+        all_, sides = out.split("\n"), collections.Counter(sides.split("\n"))
+        often = collections.Counter(l for l in all_ if l in sides)
+        for line in filter(None, all_):
             at, who, title = line.split("\x1f", 2)
             if who in own and since <= int(at) <= now:
-                # What was carried over to a copy has the same title, some time later.
-                if copy and titles.get(title, r) != r:
+                hub_kind = there.get((int(at), title), [UNPUSHED])[0]
+                # What was carried over to a copy has the same title, some time later. At GitHub it is a commit as any other.
+                if copy and hub_kind == UNPUSHED and titles.get(title, r) != r:
                     continue
                 titles.setdefault(title, r)
-                seen.setdefault((int(at), title), os.path.basename(r))
+                kind = APART if apart or hub_kind == APART else min(hub_kind, UNPUSHED if sides[line] and sides[line] >= often[line] else MAIN)
+                was = seen.get((int(at), title), [name, APART])
+                seen[int(at), title] = [name if was[1] == APART else was[0], min(was[1], kind)]
     if places and len(unread) == len(places):
         raise OSError("git could not be read")
-    fresh = {p for (at, _), p in seen.items() if at > hour}
+    fresh = {p for (at, _), (p, kind) in seen.items() if at > hour and kind != APART}
     done = landed(now, hour, [r for r in places if os.path.basename(r) in fresh], mine)
-    return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread, done
+    made = {k: (SHOWN.get(p, p), kind) for k, (p, kind) in seen.items()}
+    for k, (kind, project, _) in there.items():  # also what this Mac has not
+        if k not in made or made[k][1] == APART != kind:
+            made[k] = project, kind
+    return sorted(commit(at, title, *of) for (at, title), of in made.items()), unread, done
 
 
 def landed(now, since, places, mine):
@@ -174,7 +295,7 @@ def to_main(a, b, places):
 
     Each repository is read once and its history walked here, since asking git about each merge takes minutes."""
     out, mine = {}, owner()
-    for r in filter(os.path.isdir, places):
+    for r in (r for r in places if os.path.isdir(r) and not is_apart(os.path.basename(r))):
         said = next((o for o in (log(r, a - 14 * DAY, m, "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
         all_, tip = {}, None
         for line in filter(None, said.split("\n")):
@@ -364,6 +485,7 @@ def midnight(t):
     return int(time.mktime((d.tm_year, d.tm_mon, d.tm_mday, 0, 0, 0, 0, 0, -1)))
 
 
+@functools.cache
 def settings():
     """From settings.conf, and over it what is set for this Mac alone in data/settings.conf."""
     with open(os.environ.get("METRICS_SETTINGS", HERE + "/settings.conf")) as f:
@@ -445,9 +567,11 @@ def look(moments, live=False):
         silent = f"ph's log cannot be read: {e.strerror or e}"
     rows = waited()
     asked = waits(rows)
-    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) for t in moments]
+    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) | {"github": from_github(clock())} for t in moments]
     if live and made is not None and work is not None and (all_ := pieces()):
-        out[0]["scheduled"] = scheduled(now, made, work, all_)
+        out[0]["scheduled"] = scheduled(now, [c for c in made if counts(c)], work, all_)
+    if live and made is not None and hub():
+        out[0]["github"] |= beside_ours(today, now, made)
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
     if live and made is not None and work is not None:
         # The way to main is read every five minutes, since it costs as much as all the rest.
@@ -455,12 +579,16 @@ def look(moments, live=False):
         landings = None if not back and kept.get("form") == DAY_FORM and today < kept["ways_at"] > now - 300 else to_main(back[-1] if back else today, now + 1, repositories(now))
         save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
         for d in back if not unread else []:
-            save(day_file(d), day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
+            keep(d, day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
+    if live and made is not None:
+        names = names_there(repositories(now))
+        for d in (midnight(today - i * DAY + HOUR) for i in range(1, 9)):
+            follow(d, kept_day(d), names)
     # A question may be answered days after its own, and only then it is known how long it waited.
     for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and rows else []:
         kept, asked_then = kept_day(d), sorted(answers(rows, d, midnight(d + DAY + HOUR)))
         if kept and len(asked_then) > len(kept["asked"]):
-            save(day_file(d), kept | {"asked": asked_then})
+            keep(d, kept | {"asked": longer(kept["asked"], asked_then)})
     if live and made is not None:
         save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k and os.path.isdir(k.split("\n")[0])})
     return out
@@ -468,10 +596,19 @@ def look(moments, live=False):
 
 def count_now():
     """Counts and writes now.json. Where the commits could not be read, the last good numbers stay with their time, and only say so."""
+    ask_github()
     new, kept = look([clock()], True)[0], read(DATA + "/now.json")
     if "last" not in new and kept and kept.get("form") == FORM and "last" in kept:
         new = {**kept, "failed": new["why"], "tried": new["at"]}
     save(DATA + "/now.json", new)
+
+
+def beside_ours(today, now, made):
+    """What GitHub's own number of today has beside ours: what is on 2 main branches, the repositories that stand apart, and pull requests and the like."""
+    own = hub().get("today") or {}
+    if own.get("day") != time.strftime("%Y-%m-%d", time.localtime(now)):
+        return {}
+    return {"total": own["total"], "other": own["other"], "twice": sum(n - 1 for _, _, n in at_github(today, now, {}).values() if n > 1), "apart": sum(c[3] == APART for c in made if today <= c[0])}
 
 
 def spent(work, a, b):
@@ -491,6 +628,11 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
     if made is None:
         out |= {"word": "Unknown", "why": why}
     else:
+        kinds = lambda some: [sum(c[3] == k for c in some) for k in (PUSHED, MAIN, SIDE, UNPUSHED)]
+        since = lambda a: made[bisect.bisect_right(made, a, key=lambda c: c[0]):bisect.bisect_right(made, now, key=lambda c: c[0])]
+        in_hour = since(now - HOUR)
+        out |= {"kinds": kinds(in_hour), "today_kinds": kinds(since(today - 1))}
+        made = [c for c in made if counts(c)]
         times = [c[0] for c in made]
         n = lambda a, b: bisect.bisect_right(times, b) - bisect.bisect_right(times, a)  # after a, until b
         last, before, then = n(now - HOUR, now), n(now - 2 * HOUR, now - HOUR), n(now - DAY - HOUR, now - DAY)
@@ -506,6 +648,7 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         }
         by, was = collections.Counter(c[1] for c in hour), collections.Counter(c[1] for c in made if now - DAY - HOUR < c[0] <= now - DAY)
         out["projects"] = sorted(([p, by[p], was[p]] for p in by | was), key=lambda p: (-p[1], -p[2], p[0]))[:12]
+        out["project_kinds"] = {p[0]: kinds([c for c in in_hour if c[1] == p[0]]) for p in out["projects"]}
     if asked is not None:  # the longest first, and each session once
         longest = {}
         for who, since, left, kind in sorted(asked, key=lambda a: a[1]):
@@ -556,22 +699,50 @@ def day_of(d, end, s, made, work, rows, project, landings, kept=None):
     """One day, from its midnight d to end, which is now if it is not over. Without landings those of kept are taken."""
     over = midnight(d + DAY + HOUR)  # one that is set in this very second counts today, and not for a day that ends in it
     (day, rest), old = target_at(min(end, over - 1), s), read(day_file(d)) or {}
-    mine = [list(c) for c in made if d <= c[0] < end]
-    if len(old.get("commits", [])) > len(mine):  # history has been rewritten since
-        mine = old["commits"]
+    mine = joined(old.get("commits", []), [c for c in made if d <= c[0] < end])
     turns = [(p, max(b, d), min(e, end)) for p, b, e in work if e > d and b < end]
     hours, active = collections.Counter(), set()
     for p, b, e in turns:
         hours[project(p) or ""] += (e - b) / HOUR
         active.update(range(int(b - d) // 60, int(e - d - 0.001) // 60 + 1))  # each minute of the clock in which somebody worked
     # Before ph's log begins, or where commits came and ph saw hardly a session, they worked outside of ph: not counted, and not none.
-    seen = bool(work) and end > min(b for _, b, _ in work) and len(mine) <= 100 * sum(hours.values())
-    new = {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine,
+    seen = bool(work) and end > min(b for _, b, _ in work) and sum(c[3] != APART for c in mine) <= 100 * sum(hours.values())
+    new = {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine, "apart": sum(c[3] == APART for c in mine), "github": hub().get("changed"),
            "sessions": [round(spent(turns, t, min(t + HOUR, end)), 2) for t in range(d, end, HOUR)] if seen else None,
            "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
            "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
-    # A day that is counted anew, for a new form of its file, keeps what ph's log and git no longer say.
-    return new | {k: old[k] for k in ("sessions", "active", "hours", "to_main") if old.get(k) and not new[k]} | {"asked": max(new["asked"], old.get("asked") or [], key=len)}
+    # A day that is counted anew, for a new form of its file, keeps what ph's log and git no longer say. Its hours are one count, so they stay together.
+    if old.get("sessions") is not None:
+        new |= {k: old[k] for k in ("sessions", "active", "hours")}
+    return new | {k: longer(old.get(k) or [], new[k]) for k in ("to_main", "asked")}
+
+
+def longer(old, new):
+    """The longer one of two lists of minutes, with all that the old one had."""
+    return sorted((collections.Counter(old) | collections.Counter(new)).elements()) if len(new) > len(old) else old
+
+
+def keep(d, day):
+    """Writes a finished day. Those from before GitHub counted are laid aside first, whole and once, and nothing is written there again."""
+    aside = DATA + "/days-before-github"
+    if not os.path.exists(aside) and any((read(f) or {}).get("form", 0) < 3 for f in glob.glob(DATA + "/days/*.json")):
+        shutil.copytree(DATA + "/days", f"{aside}.{os.getpid()}")
+        try:
+            os.rename(f"{aside}.{os.getpid()}", aside)
+        except OSError:  # another count was first
+            shutil.rmtree(f"{aside}.{os.getpid()}")
+    save(day_file(d), day)
+
+
+def follow(d, day, names):
+    """Gives a day that is kept what GitHub got since: a commit that came to a main branch there, and one that this Mac does not have. Gives the day."""
+    if not day or not hub() or (day["github"] or 0) >= hub().get("changed", 0):
+        return day
+    there = at_github(d, midnight(d + DAY + HOUR) - 1, names)
+    made = joined(day["commits"], [commit(at, title, project, kind) for (at, title), (kind, project, _) in there.items()])
+    day = day | {"commits": made, "apart": sum(c[3] == APART for c in made), "github": hub()["changed"]}
+    keep(d, day)
+    return day
 
 
 def kept_day(d):
