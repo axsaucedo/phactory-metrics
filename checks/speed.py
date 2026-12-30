@@ -56,7 +56,7 @@ def heard(seconds, until=None):
 failed = 0
 heard(8)
 move = lambda x, y: b"\x1b[<35;%d;%dM" % (x, y)
-for what, keys, rest in (("the pointer on the pace", move(200, 600), 0.6), ("one further on it", move(260, 600), 0.6), ("the gauge", move(300, 120), 0.6), ("a project", move(200, 1290), 0.6), ("away from all", move(2, 1540), 0.6),
+for what, keys, rest in (("the pointer on the pace", move(200, 600), 0.6), ("one further on it", move(260, 600), 0.6), ("the gauge", move(300, 120), 0.6), ("a project", move(200, 1330), 0.6), ("away from all", move(2, 1540), 0.6),
                          ("t, the target", b"t", 0.6), ("a digit", b"2", 0.6), ("Escape", b"\x1b", 0.6), ("t again", b"t", 0.6), ("Enter, sets it", b"\r", 9), ("Enter, why", b"\r", 0.6), ("Escape", b"\x1b", 0.6),
                          ("3, the week", b"3", 9), ("the pointer on a bar", move(380, 470), 0.6), ("left, the week before", b"\x1b[D", 9), ("1, now", b"1", 0.6), ("left, an hour back", b"\x1b[D", 20), ("one more", b"\x1b[D", 0.6), ("Backspace", b"\x7f", 0.6)):
     heard(0.4)

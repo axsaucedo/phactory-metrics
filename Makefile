@@ -10,7 +10,7 @@ help:
 	@echo "make run WORK=~/code  the screen with your own, from the folder that has your repositories"
 	@echo "make install          the program phactory-metrics into ~/.local/bin, so that the Phactory Floor finds it. BIN=... for another folder"
 	@echo "make uninstall        takes it away again"
-	@echo "make test             all checks, about a minute"
+	@echo "make test             all checks"
 	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"
 	@echo "make lint             whether all files can be read by their programs"
 	@echo "make look             pictures of the screen in six sizes, into tmp/look"

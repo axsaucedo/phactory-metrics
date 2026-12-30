@@ -79,7 +79,7 @@ check("against the day before", (sum(bars["earlier"]), chart(day, "Commits")["un
 line = chart(day, "Sessions at work")
 check("sessions at work", (line["values"][9:13], line["target"]), ([0.0, 1.5, 2.0, 0.0], 2.0))
 check("a project has the hours of its coordinator, and who has none is told", (chart(report("day", 1, "--page"), "Projects")["rows"][0], json.load(open(BOX + "/data/days/" + time.strftime("%Y-%m-%d.json", time.localtime(midnight(1)))))["hours"]),
-      ({"name": "one", "value": 41, "earlier": 38, "note": "3 h"}, {"one": 3.0, "": 0.5}))
+      ({"name": "one", "value": 41, "earlier": 38, "note": "+0, 3 h"}, {"one": 3.0, "": 0.5}))
 check("somebody worked", chart(day, "Somebody worked")["of"], "2 h 00 of 24 h 00")
 check("from a commit to main", (chart(day, "From a commit")["value"], chart(day, "From a commit")["of"]), ("30 min", "half of 1"))
 check("a question waited, without one that was held back", (chart(day, "A question")["value"], chart(day, "A question")["of"]), ("20 min", "half of 2"))

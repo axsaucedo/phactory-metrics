@@ -9,7 +9,7 @@ A screen in the terminal that says how your coding agents do **now**: are the la
 - A Mac with an Apple chip, and a terminal that shows pictures, such as Ghostty. In tmux the screen is only stray characters.
 - git and Python 3. Xcode's command line tools have both.
 - [phantom-engine](https://github.com/axsaucedo/phantom-engine), the 2D engine that draws the screen, built in a folder beside this one. Its program is called `e2d`. Building it needs [Rust](https://rustup.rs).
-- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too. Without it the screen works, and the reports say what is missing.
+- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too, in a version that knows the second part of a bar. Without it the screen works, and the reports say what is missing.
 - [gh](https://cli.github.com) with a login, to count what is at GitHub. Without it the main branches on your Mac count, and the screen says so.
 - phactory, for the sessions. Without it the commits are right, and so is the word below the gauge, such as "On target" or "Behind", and what holds you up is "Unknown".
 
@@ -74,11 +74,12 @@ Beside the number stand the commits that aren't on the main branch at GitHub yet
 
 ## How it is checked
 
-`make test` runs all of it in under a minute, with made-up repositories, sessions and days:
+`make test` runs all of it, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 64 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
+- `checks/now.py`: 87 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
+- `checks/github.py`: 39 checks of the 4 places of a commit, with a GitHub that is made up, and of old days that are counted anew.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/strip.py`: 30 checks of the strip: its size, its points against its own pixels, and when it counts.
+- `checks/strip.py`: 43 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
 `make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).

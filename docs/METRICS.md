@@ -30,12 +30,12 @@ Each commit has one place, the first of these that fits: on main and pushed, on 
 
 - **Whose commits:** those that GitHub credits to the account in the line `github` of the settings. What another account of yours pushed is "not pushed" here.
 - **Which repositories:** your own, and those of others in which the account has commits on the main branch in the last 45 days. A fork doesn't count, as at GitHub. Side branches are read where the account is an administrator.
-- **How often:** every 5 minutes at most, and those of others that are new once an hour. If GitHub can't be read, the last numbers stay, and after 15 minutes the screen says from when they are.
+- **How often:** every 5 minutes at most, and those of others that are new once an hour. If GitHub can't be read, the last numbers stay, and after 15 minutes the screen says from when they are. Each repository is read by itself: as long as one is missing, the screen says that the number isn't complete yet.
 - **What was once on the main branch at GitHub stays counted,** also when a history is replaced there.
 - **Without the line `github`** the main branches on this Mac are the main number, and the gauge says so.
 
 ## The days
 
-Each finished day is kept in `data/days`, since history is rewritten and a log does not live for ever. For 8 days it follows what comes to GitHub later. What is on main but not pushed stays as it was when the day was first counted.
+Each finished day is kept in `data/days`, since history is rewritten and a log does not live for ever. For 8 days it follows what comes to a main branch later, at GitHub or here.
 
 A day that is counted anew, because the form of its file has changed, keeps its hours of sessions as they were, and every commit, wait and way to main. The files from before GitHub counted lie untouched in `data/days-before-github`.

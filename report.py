@@ -129,7 +129,7 @@ def page(kind, back, now, wide=False, roomy=True):
     ranked = sorted(of, key=lambda p: (-n[p], -len(of[p]), p))
     top, rest_of = ranked[:8], ranked[8:]
     pushed = bool(count.hub())
-    beside = lambda k: " + ".join(f"{x:,}" for x in (k[1:] if pushed else [k[3]]))
+    beside = lambda k: " ".join(f"+{x:,}" for x in (k[1:] if pushed else [k[3]]))
     note_of = lambda p, k: ", ".join([*([beside(k)] if kind == "day" else []), *([f"{h[p]:.0f} h"] if h[p] >= 0.5 else [])])
     rows, row_places = [], []
     for name_, some in [*((p, [p]) for p in top), *([(f"{len(rest_of)} others", rest_of)] if rest_of else [])]:
@@ -147,7 +147,7 @@ def page(kind, back, now, wide=False, roomy=True):
     whole = sum((now - today) // 60 if live and d is these[-1] else 1440 for d in seen)
     marks = {"labels": labels, "spans": spans} | ({"now": place} if live else {})
     shades = ("bright: main here; pale: side branches" if not pushed else "bright: main, pushed; middle: main, not pushed; pale: side branches" if wide else
-              "bright: main, pushed; middle: main, not pushed; pale: side" if roomy else "bright: pushed; middle: not pushed; pale: side")
+              "bright: main, pushed; middle: main, not pushed; pale: side" if roomy else "bright: pushed; middle: not; pale: side")
     # The bar is all that was written. Its foot counts, then comes what only waits for a push, and pale what is on side branches.
     bars = {"kind": "bars", "title": each, "unit": "commits", "values": [k and sum(k) for k in four], "target": target, "target_name": name, "part": values, "part_name": PLACES[0] if pushed else "on main here", "note": shades, **marks}
     if pushed:
@@ -159,7 +159,7 @@ def page(kind, back, now, wide=False, roomy=True):
     lost = h[""]
     large = {"kind": "large", "title": "Commits", "value": f"{made:,}", "of": f"of {goal:,}", "under": under, "unit": "commits", "values": values, **marks}
     line = {"kind": "line", "title": at_work, "unit": "sessions", "values": sessions, "target": round(needed, 1), "target_name": f"needed {needed:.0f}", **marks}
-    projects = {"kind": "rows", "title": "Projects", "note": ("commits + not pushed + on side branches" if kind == "day" and not wide else "commits + on main, not pushed + side, pushed + side, not pushed, hours" if kind == "day" else "commits, hours of sessions") + (f", {lost:.0f} h without a project" if lost >= 0.5 and wide else ""), "unit": "commits", "rows": rows} | ({"earlier_name": said} if before else {})
+    projects = {"kind": "rows", "title": "Projects", "note": ("commits, hours of sessions" if kind != "day" else "+side branches, hours" if not pushed else "+main, not pushed +side, pushed +side, not pushed" + (", hours of sessions" if wide else "") if roomy else "+not pushed +side pushed +side not") + (f", {lost:.0f} h without a project" if lost >= 0.5 and wide else ""), "unit": "commits", "rows": rows} | ({"earlier_name": said} if before else {})
     # In a narrow pane two of them stand side by side with room for about 13 letters behind the number.
     hours = f"{minutes(active)} of {minutes(whole)}" if roomy else f"{active / 60:.0f} of {whole / 60:.0f} h"
     half_of = "half of " if roomy else "of "
