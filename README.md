@@ -77,7 +77,7 @@ Beside the number stand the commits that aren't on the main branch at GitHub yet
 `make test` runs all of it, with made-up repositories, sessions and days:
 
 - `checks/now.py`: 87 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
-- `checks/github.py`: 39 checks of the 4 places of a commit, with a GitHub that is made up, and of old days that are counted anew.
+- `checks/github.py`: 41 checks of the 4 places of a commit, with a GitHub that is made up, and of old days that are counted anew.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 43 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
