@@ -33,7 +33,7 @@ run:
 	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
 
 test: lint
-	@checks/now.py && checks/report.py && checks/strip.py && checks/keys.py
+	@checks/now.py && checks/github.py && checks/report.py && checks/strip.py && checks/keys.py
 
 speed:
 	@checks/speed.py
@@ -48,4 +48,4 @@ film:
 	@docs/film.py
 
 clean:
-	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/report tmp/keys
+	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/hub tmp/report tmp/keys
