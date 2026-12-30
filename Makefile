@@ -5,7 +5,7 @@ LOOK := $(CURDIR)/tmp/look
 # python3 may be a script that looks up its version at each start, as with pyenv. So the real one is looked up once and stands first for all that a check starts.
 REAL = PATH="$$(dirname "$$(python3 -c 'import sys; print(sys.executable)')"):$$PATH"; export PATH;
 
-.PHONY: help setup install uninstall run demo test speed read lint look film clean
+.PHONY: help setup install uninstall run demo test speed test-all read lint look film clean
 help:
 	@echo "make setup            say what is there and what is missing"
 	@echo "make demo             the screen with made-up numbers, all keys work"
@@ -14,6 +14,7 @@ help:
 	@echo "make uninstall        takes it away again"
 	@echo "make test             all checks"
 	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"
+	@echo "make test-all         the same, and the pictures and the speed too, up to JOBS=4 side by side. For a merge"
 	@echo "make lint             ruff for Python and shellcheck for the shell scripts, and no fault is let through"
 	@echo "make look             pictures of the screen in six sizes, into tmp/look"
 	@echo "make film             docs/film.webp anew. It needs Pillow"
@@ -48,6 +49,36 @@ lint: read
 	@$(REAL) for tool in ruff shellcheck; do command -v $$tool >/dev/null || { echo "$$tool is not on this Mac, so make lint can say nothing" >&2; exit 1; }; done; \
 	ruff check --quiet --no-cache --select F,E9 . && shellcheck --severity=warning now checks/*.sh && echo "ruff and shellcheck find nothing"
 
+# Everything that the project has. Each file in checks/ is a part here or stands in OTHERS with its reason, and one that is in neither makes it fail.
+#   setup.sh    is the part setup: what is missing on this Mac fails there by its name
+#   gh.py       is the made-up GitHub that github.py plays with, and no check
+#   now.test    is played by the part look. Whether the pictures are right only an eye can say
+#   install.sh  is make install and no check
+#   clean.py    needs data/ of the Mac that works on it, and finds common words too if a folder has such a name. So a person reads it before a commit
+# make film isn't in it either, since it writes docs/film.webp anew.
+JOBS := 4
+SIDE := setup files lint look now github report strip keys
+TIMED := speed
+OTHERS := setup.sh gh.py now.test install.sh clean.py
+RESULTS := $(CURDIR)/tmp/test-all
+RUN_setup = out=$$(checks/setup.sh); echo "$$out"; ! echo "$$out" | grep -q "^missing"
+RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(SIDE:%=%.py) $(TIMED:%=%.py) " in *" $$f "*) ;; *) echo "WRONG checks/$$f is no part of make test-all and has no reason"; exit 1;; esac; done
+RUN_lint = $(MAKE) lint
+RUN_look = out=$$($(MAKE) look 2>&1) && echo "$$out" && ! echo "$$out" | grep -qi "^wrong"
+
+test-all:
+	@$(REAL) rm -rf "$(RESULTS)" && mkdir -p "$(RESULTS)" && docs/demo.py; \
+	$(if $(SIDE),$(MAKE) -s -j $(JOBS) $(SIDE:%=part-%);) $(if $(TIMED),$(MAKE) -s -j 1 $(TIMED:%=part-%);) \
+	good=0 bad=0 none=0 worst=0; \
+	for p in $(SIDE) $(TIMED); do code=$$(cat "$(RESULTS)/$$p.code" 2>/dev/null); \
+	  case $$code in 0) good=$$((good + 1));; "") none=$$((none + 1)); echo "$$p did not run";; *) bad=$$((bad + 1)); [ $$code -gt $$worst ] && worst=$$code;; esac; done; \
+	[ $$none = 0 ] || [ $$worst != 0 ] || worst=1; \
+	echo "test-all: $$good parts passed, $$bad failed, $$none did not run. $$(cat "$(RESULTS)"/*.log | grep -c "^ok ") checks are ok, $$(cat "$(RESULTS)"/*.log | grep -c "^WRONG ") wrong"; exit $$worst
+
+# One part, which is the file of its name in checks/ if nothing else is said above. What it says goes into a file, and all of it is shown if it fails.
+part-%:
+	@( $(or $(RUN_$*),checks/$*.py) ) > "$(RESULTS)/$*.log" 2>&1; code=$$?; [ $$code = 0 ] && echo "passed  $*" || { echo "FAILED  $*, with $$code:"; cat "$(RESULTS)/$*.log"; }; echo $$code > "$(RESULTS)/$*.code"
+
 look:
 	@$(REAL) mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test | ./now demo test ground
 
@@ -55,4 +86,4 @@ film:
 	@docs/film.py
 
 clean:
-	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/hub tmp/report tmp/keys
+	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/hub tmp/report tmp/keys tmp/test-all

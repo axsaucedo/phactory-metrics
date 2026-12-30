@@ -82,6 +82,8 @@ Beside the number stand the commits that aren't on the main branch at GitHub yet
 - `checks/strip.py`: 43 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
+`make test-all` runs these, the pictures and the speed, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge.
+
 `make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 
 ## License
