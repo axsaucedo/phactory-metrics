@@ -148,6 +148,11 @@ with open(BOX + "/data/me", "w") as f:
     f.write(OTHER + "\n")
 check("a further address of yours counts", count()["last"], 8)
 
+world(5, turns=busy(1))
+count()
+os.rename(BOX + "/work/one", BOX + "/work/moved")
+check("a folder that was moved is found at once, not after an hour", count()["projects"], [["moved", 5, 0]])
+
 # What fills the room
 world(2, yesterday=3, turns=busy(2, 1800))
 repository("gone quiet", some(4, NOW - 86400, "feat: only yesterday"))

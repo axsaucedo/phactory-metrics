@@ -95,7 +95,8 @@ def repositories(now, days=8):
     if not os.path.isdir(WORK):
         raise OSError(f"{WORK} cannot be read")
     kept = read(DATA + "/repositories.json") if days == 8 else None
-    if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR:
+    # One that is gone may have been moved, and then its work stands in a folder that is not listed yet.
+    if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR and all(map(os.path.isdir, kept["active"])):
         return kept["active"]
     found = []
     for folder, folders, _ in os.walk(WORK):
