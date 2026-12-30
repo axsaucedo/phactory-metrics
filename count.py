@@ -522,7 +522,7 @@ def look(moments, live=False):
     for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and rows else []:
         kept, asked_then = kept_day(d), sorted(answers(rows, d, midnight(d + DAY + HOUR)))
         if kept and len(asked_then) > len(kept["asked"]):
-            save(day_file(d), kept | {"asked": asked_then})
+            save(day_file(d), read(day_file(d)) | {"asked": asked_then})
     if live and made is not None:
         save(DATA + "/logs.json", {k: v for k, v in LOGS.items() if k and os.path.isdir(k.split("\n")[0])})
     return out
@@ -637,7 +637,10 @@ def day_of(d, end, s, made, work, rows, project, landings, kept=None):
 
 
 def kept_day(d):
+    """A finished day as it was kept, or None if it has to be counted. Its file is only read."""
     kept = read(day_file(d))
+    if kept and kept.get("form") == 3:  # of a version that kept a place and a sign with each commit. Those of the place 4 stood apart and counted nowhere
+        kept = {**kept, "form": DAY_FORM, "commits": [c[:3] for c in kept["commits"] if c[3] != 4]}
     return kept if kept and kept.get("form") == DAY_FORM else None
 
 

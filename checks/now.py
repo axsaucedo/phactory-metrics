@@ -390,6 +390,17 @@ count("live", METRICS_LS=BOX + "/ls.json")
 with open(f"{BOX}/data/days/{kept[-1]}") as f:
     anew = json.load(f)
 check("a day that is counted anew for another form keeps what ph no longer has", [anew["form"] == day["form"], *(anew[k] for k in ("sessions", "active", "hours", "to_main", "asked"))], [True, [2] * 24, 600, {"one": 48}, [5, 7], [3, 90]])
+# A day of form 3 has 5 values for each commit. It is read, and never counted anew, since its commits may be gone from git.
+yesterday = f"{BOX}/data/days/{sorted(os.listdir(BOX + '/data/days'))[-1]}"
+begin = int(time.mktime((2026, 3, 10, 0, 0, 0, 0, 0, -1)))
+for form, commits in ((2, [[begin + 60, "gone", False], [begin + 7200, "gone", True]]), (3, [[begin + 60, "gone", False, 0, "aa"], [begin + 7200, "gone", True, 3, "bb"], [begin + 7300, "saves", False, 4, "cc"]])):
+    with open(yesterday, "w") as f:
+        json.dump(day | {"form": form, "day": "2026-03-10", "commits": commits, "asked": [1] * 99}, f)
+    with open(yesterday) as f:
+        before = f.read()
+    count("live", METRICS_LS=BOX + "/ls.json")
+    with open(yesterday) as f, open(BOX + "/data/now.json") as n:
+        check(f"a kept day of form {form} stays as it is, and its commits count", (f.read() == before, json.load(n)["sums"]["yesterday"][-1]), (True, 2))
 
 shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again
