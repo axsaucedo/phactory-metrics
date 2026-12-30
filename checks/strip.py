@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Looks at the strip for the top of the Floor: its size, its points against its own pixels, when it counts, and what it says when it cannot.
+"""Looks at the strip for the top of the Floor: its size, its points against its own pixels, when it counts, and what it says when it cannot. And at the head of the screen.
 
   checks/strip.py    in tmp/strip, with the made-up numbers of docs/demo.py
 """
@@ -135,6 +135,14 @@ for args in ((608,), ("wide", 231), (10, 231)):
 r = strip(608, 231, E2D="/usr/bin/false")
 check("an engine that fails is said in one line, and the last strip stays", (r.returncode, r.stderr.count("\n"), len(read()[0])), (1, 1, 608 * 231 * 4))
 check("nothing half is left", sorted(f for f in os.listdir(BOX) if f.count(".") > 1), [])
+
+# The head of the whole screen, one cell wider each time: "t target" comes once there is room beside the time, and never lies on it.
+with open(BOX + "/data/now.json", "w") as f:
+    json.dump(now, f)
+r = subprocess.run([ROOT + "/now", "demo", "test", BOX + "/data/now.json"], input="".join(f"size {n}x47\nwait 100\ntexts\nhints\n" for n in range(28, 48)), capture_output=True, text=True)
+said = r.stdout.split("\n")
+there = sum(l.endswith('"t target"') and not l.startswith("hint") for l in said)
+check("the target's key stands in the head only where there is room", (r.returncode, 0 < there < 20, [l for l in said if "stand on each other" in l and "t target" in l]), (0, True, []))
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
