@@ -54,7 +54,7 @@ const spot = (x, y, width, height, mark, label, lines) => spots.push({ x, y, wid
 
 // Where the commits are that are not in the number. Before GitHub was read the number itself is what is on a main branch here.
 const COUNTS = "A commit counts only if it's on the main branch and that is pushed to GitHub.";
-const beside = k => d.github?.read ? "+" + num(k[1]) + " on main, not pushed, +" + num(k[2] + k[3]) + " on side branches" : (d.github?.set ? "GitHub not read yet" : "GitHub is not set") + ": main here, +" + num(k[2] + k[3]) + " on sides";
+const beside = k => d.github?.read ? "+" + num(k[1]) + " on main, not pushed, +" + num(k[2] + k[3]) + " on side branches" : (d.github?.set ? "not complete, GitHub is being read" : "GitHub is not set") + ": main here, +" + num(k[2] + k[3]) + " on sides";
 const places = k => d.github?.read ? ["on main, pushed: " + num(k[0]), "on main, not pushed: " + num(k[1]), "on a side branch, pushed: " + num(k[2]), "on a side branch, not pushed: " + num(k[3])] : ["on a main branch on this Mac: " + num(k[1]), "on side branches: " + num(k[3])];
 const rule = () => d.github?.read ? [COUNTS, ...(d.github.says ? [d.github.says] : [])] : [d.github?.says ?? ""];
 // Each part draws itself into the place that it is given.
@@ -244,7 +244,7 @@ function draw() {
 
 // The line at the bottom: the keys of this view.
 function foot(W, H) {
-  const note = wrong || rep?.wrong || (!back && !rep && d?.failed && "Counting failed: " + d.failed) || ([...(d?.unread ?? []), ...(d?.github?.unread ?? [])].length ? "Not read: " + [...d.unread, ...d.github.unread].join(", ") : (d?.github?.read || d?.github?.set) && d.github.says || "");
+  const note = wrong || rep?.wrong || (!back && !rep && d?.failed && "Counting failed: " + d.failed) || (d?.unread?.length ? "Not read: " + d.unread.join(", ") : (d?.github?.read || d?.github?.set) && d.github.says || "");
   if (note) { if (floor) out.push(rect({ x: 0, y: H - 40, width: W, height: 40, fill: "#0d0718" })); return say(note, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 }); }
   if (floor) return;
   const all = [...(made ? [["", "made-up"]] : []), ...(rep ? [["← →", "earlier, later"], ["Backspace", "now"]] : back ? [["← →", "an hour"], ["Backspace", "now"]] : [["Enter", "why, who waits"], ["←", "an hour back"]]), ["q", "ends"]];

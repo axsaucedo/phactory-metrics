@@ -3,7 +3,8 @@
 
   github.py    one look. count.py starts it beside itself, every five minutes at most
 
-A look reads the list of your repositories, and then only those that were pushed since the last one. What was once there stays known.
+A look reads the list of your repositories, and then only those that were pushed since the last one. What was once there stays known. Each repository
+is kept as soon as it is read, so a first look of many minutes can be cut and goes on where it was. One that fails is asked again at the next look.
 """
 import concurrent.futures, datetime, fcntl, json, os, signal, subprocess, sys, time
 import count
@@ -96,8 +97,8 @@ def own_number(now, token):
 
 
 def look(kept, now, token):
-    """Reads what is new into kept. Gives the first thing that went wrong, or an empty text."""
-    since, wrong, unread = now - BACK, "", {}
+    """Reads what is new into kept, and names there what could not be read. Gives the first thing that went wrong, or an empty text."""
+    since, wrong = now - BACK, ""
     me, due = listed(kept, now, token)
     new, before = {}, lambda r: (len(r["main"]), len(r["side"]))
     for r in due:
@@ -162,9 +163,16 @@ def look(kept, now, token):
         except OSError as e:
             return tasks, {}, {}, str(e)
 
+    def close(n):
+        """Keeps a repository that is read to its end."""
+        r, old = new.pop(n), kept["repos"][n]
+        if before(old) != r["size"]:
+            kept["changed"] = now
+        old |= {k: r[k] for k in ("pushed", "on", "branches")}
+
     todo = [(which, n, None, None) for n in new for which in ("main", "refs") if which == "main" or new[n]["sides"]]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        number = pool.submit(own_number, now, token)
+        number, broken = pool.submit(own_number, now, token), set()
         while todo:
             heavy, light = [t for t in todo if t[0] != "side"], [t for t in todo if t[0] == "side"]
             some = [heavy[i:i + 8] for i in range(0, len(heavy), 8)] + [light[i:i + 20] for i in range(0, len(light), 20)]
@@ -175,20 +183,20 @@ def look(kept, now, token):
                     if said.get(f"t{i}") and f"t{i}" not in errors:
                         todo += taken(t, said[f"t{i}"])
                     else:
-                        new[t[1]]["broken"] = True
-                        if not bad:
-                            unread[t[1]] = errors.get(f"t{i}")
+                        broken.add(t[1])
+                        wrong = wrong or f"GitHub does not give {t[1]}"
+            for n in set(new) - broken - {t[1] for t in todo}:
+                close(n)
+            if todo:
+                count.save(FILE, kept)
         try:
             kept["today"] = number.result()
         except OSError:
             pass  # it only stands beside our own number, and the screen leaves it out
-    for n, r in new.items():
-        old = kept["repos"][n]
-        if before(old) != r["size"]:
-            kept["changed"] = now
-        if not r.get("broken"):  # or it is asked again at the next look
-            old |= {k: r[k] for k in ("pushed", "on", "branches")}
-    kept["unread"] = sorted(unread)
+    # What came of the others before they failed counts too, but they stay open.
+    if any(before(kept["repos"][n]) != r["size"] for n, r in new.items()):
+        kept["changed"] = now
+    kept["unread"] = sorted(new)
     return wrong
 
 
@@ -214,13 +222,15 @@ def main():
             if code or not token.strip():
                 raise OSError(f"gh has no token for {name}")
             wrong = look(kept, now, token.strip())
+            kept["at"] = now
+            if not wrong:
+                kept.setdefault("whole", now)
         except OSError as e:
             wrong = str(e)
         if wrong:
             kept |= {"failed": wrong, "others_at": others}
         else:
             kept.pop("failed", None)
-            kept["at"] = now
         kept["cost"] = {"calls": calls, "seconds": round(time.time() - begin, 1)}
         count.save(FILE, kept)
 

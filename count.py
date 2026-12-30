@@ -113,8 +113,8 @@ def repositories(now, days=8):
         if ".git" in folders:
             found.append(folder)
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
-    # A copy has the same commits, and the project itself is to give them its name.
-    found.sort(key=lambda r: (is_copy(r), r))
+    # A copy has the same commits, and the project itself is to give them its name: it lies higher than a clone in some folder of work.
+    found.sort(key=lambda r: (is_copy(r), r.count("/"), r))
     since = now - days * DAY
     newest = {r: log(r, since, "--all", "-1", "--format=%ct") for r in found}
     active = [r for r in found if newest[r] is None or int(newest[r] or 0) >= since]
@@ -174,9 +174,9 @@ def from_github(now):
     name, kept = settings().get("github"), found()
     if hub():
         late = now - kept["at"] > 900
-        why = "" if not late else "no line github in settings.conf" if not name else kept.get("failed")
-        return {"read": True, "at": kept["at"], "unread": kept.get("unread", []), "says": time.strftime("GitHub is as of %-d %b %H:%M", time.localtime(kept["at"])) + (": " + why if why else "") if late else ""}
-    return {"read": False, "set": bool(name), "unread": [], "says": "Without a line github in settings.conf, the main branches on this Mac count" if not name else "GitHub is not read yet: " + kept.get("failed", "the first time takes some minutes")}
+        why = "no line github in settings.conf" if not name else kept.get("failed")
+        return {"read": True, "at": kept["at"], "says": f"Not complete yet: {len(kept['unread'])} of {len(kept['repos'])} repositories at GitHub could not be read" if kept.get("unread") else time.strftime("GitHub is as of %-d %b %H:%M", time.localtime(kept["at"])) + (": " + why if why else "") if late else ""}
+    return {"read": False, "set": bool(name), "says": "Without a line github in settings.conf, the main branches on this Mac count" if not name else "Not complete yet: GitHub is read for the first time" + (", " + kept["failed"] if kept.get("failed") else "")}
 
 
 def counts(c):
@@ -208,9 +208,14 @@ def names_there(places):
     return out
 
 
+def sign(title):
+    """A short sign for a title, so that a commit is found again and its words are not kept."""
+    return f"{zlib.crc32(title.encode()):08x}"
+
+
 def commit(at, title, project, kind):
-    """One commit as it is kept: with a short sign for its title, so that it is found again and its words are not kept."""
-    return [at, project, bool(re.match(r"fix[(:!]", title)), kind, f"{zlib.crc32(title.encode()):08x}"]
+    """One commit as it is kept."""
+    return [at, project, bool(re.match(r"fix[(:!]", title)), kind, sign(title)]
 
 
 def joined(old, new):
@@ -223,7 +228,7 @@ def joined(old, new):
             continue
         now = fresh.pop((c[0], c[4]), c)
         out[c[0], c[4]] = [*c[:3], now[3] if APART in (c[3], now[3]) else min(c[3], now[3]), c[4]]
-    # Before form 3 a commit had no sign. There its second and whether it is a fix have to do, and first of all the same project.
+    # Before form 3 a commit had no sign. There its second and whether it is a fix have to do, and first of all the same project. The new name of the project holds.
     free = collections.defaultdict(list)
     for c in fresh.values():
         free[c[0], c[2]].append(c)
@@ -233,7 +238,6 @@ def joined(old, new):
             found = next((n for n in free[c[0], c[2]] if n[1] == c[1] or not same), None)
             if found:
                 free[c[0], c[2]].remove(found)
-                found[1] = c[1]
             else:
                 left.append(c)
         unsigned = left
@@ -290,8 +294,8 @@ def landed(now, since, places, mine):
     return sorted(out.values(), reverse=True)
 
 
-def to_main(a, b, places):
-    """What merges brought to the main branches from a to b, as (when, made, minutes on the way), each commit once.
+def to_main(a, b, places, on=None):
+    """What merges brought to the main branches from a to b, as (when, made, minutes on the way), each commit once. on: takes each commit that is there.
 
     Each repository is read once and its history walked here, since asking git about each merge takes minutes."""
     out, mine = {}, owner()
@@ -301,6 +305,8 @@ def to_main(a, b, places):
         for line in filter(None, said.split("\n")):
             h, parents, made, at, who, title = line.split("\x1f", 5)
             all_[h], tip = (parents.split(), int(made), int(at), who, title), tip or h
+            if on is not None and int(made) >= a - 8 * DAY:
+                on.add((int(made), sign(title)))
         if not any(len(x[0]) > 1 and a <= x[2] < b for x in all_.values()):
             continue
         own, line = {*mine, *addresses(r)}, []
@@ -555,7 +561,7 @@ def look(moments, live=False):
     s, now, first = settings(), moments[0], min(moments)
     today = midnight(now)
     back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not kept_day(d)]
-    made, unread, done, why = None, [], [], ""
+    made, unread, done, why, on = None, [], [], "", set()
     try:
         made, unread, done = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
     except OSError as e:
@@ -576,14 +582,14 @@ def look(moments, live=False):
     if live and made is not None and work is not None:
         # The way to main is read every five minutes, since it costs as much as all the rest.
         kept, project = read(DATA + "/today.json") or {}, coordinators(rows, ls)
-        landings = None if not back and kept.get("form") == DAY_FORM and today < kept["ways_at"] > now - 300 else to_main(back[-1] if back else today, now + 1, repositories(now))
+        landings = None if not back and kept.get("form") == DAY_FORM and today < kept["ways_at"] > now - 300 else to_main(back[-1] if back else today, now + 1, repositories(now), on)
         save(DATA + "/today.json", day_of(today, now, s, made, work, rows, project, landings, kept))  # for the report
         for d in back if not unread else []:
             keep(d, day_of(d, midnight(d + DAY + HOUR), s, made, work, rows, project, landings))
     if live and made is not None:
         names = names_there(repositories(now))
         for d in (midnight(today - i * DAY + HOUR) for i in range(1, 9)):
-            follow(d, kept_day(d), names)
+            follow(d, kept_day(d), names, on)
     # A question may be answered days after its own, and only then it is known how long it waited.
     for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and rows else []:
         kept, asked_then = kept_day(d), sorted(answers(rows, d, midnight(d + DAY + HOUR)))
@@ -707,7 +713,7 @@ def day_of(d, end, s, made, work, rows, project, landings, kept=None):
         active.update(range(int(b - d) // 60, int(e - d - 0.001) // 60 + 1))  # each minute of the clock in which somebody worked
     # Before ph's log begins, or where commits came and ph saw hardly a session, they worked outside of ph: not counted, and not none.
     seen = bool(work) and end > min(b for _, b, _ in work) and sum(c[3] != APART for c in mine) <= 100 * sum(hours.values())
-    new = {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine, "apart": sum(c[3] == APART for c in mine), "github": hub().get("changed"),
+    new = {"form": DAY_FORM, "until": end, "day": time.strftime("%Y-%m-%d", time.localtime(d)), "target": day, "rest": rest, "commits": mine, "apart": sum(c[3] == APART for c in mine), "github": followed(),
            "sessions": [round(spent(turns, t, min(t + HOUR, end)), 2) for t in range(d, end, HOUR)] if seen else None,
            "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
            "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
@@ -734,15 +740,23 @@ def keep(d, day):
     save(day_file(d), day)
 
 
-def follow(d, day, names):
-    """Gives a day that is kept what GitHub got since: a commit that came to a main branch there, and one that this Mac does not have. Gives the day."""
-    if not day or not hub() or (day["github"] or 0) >= hub().get("changed", 0):
+def followed():
+    """Up to what a day has followed GitHub, or None as long as something there was never read."""
+    return hub().get("changed") if "whole" in hub() else None
+
+
+def follow(d, day, names, on=()):
+    """Gives a day that is kept what came to a main branch since, at GitHub or by on here, and what only GitHub has. Gives the day."""
+    if not day:
         return day
-    there = at_github(d, midnight(d + DAY + HOUR) - 1, names)
-    made = joined(day["commits"], [commit(at, title, project, kind) for (at, title), (kind, project, _) in there.items()])
-    day = day | {"commits": made, "apart": sum(c[3] == APART for c in made), "github": hub()["changed"]}
-    keep(d, day)
-    return day
+    new = day | {"commits": [[*c[:3], MAIN, c[4]] if MAIN < c[3] < APART and (c[0], c[4]) in on else c for c in day["commits"]]}
+    if hub() and (day["github"] or 0) < hub().get("changed", 0):
+        there = at_github(d, midnight(d + DAY + HOUR) - 1, names)
+        new["commits"] = joined(new["commits"], [commit(at, title, project, kind) for (at, title), (kind, project, _) in there.items()])
+        new |= {"apart": sum(c[3] == APART for c in new["commits"]), "github": followed()}
+    if new != day:
+        keep(d, new)
+    return new
 
 
 def kept_day(d):

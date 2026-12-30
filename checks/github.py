@@ -80,7 +80,7 @@ check("without a line github what is on a main branch here is the number", (d["l
 check("  and that is said", "Without a line github" in d["github"]["says"])
 
 # The four places, each commit once
-put("data/settings.conf", "github = me\napart = notes\n")
+put("data/settings.conf", "github = me\napart = saves\n")
 hub = {"repos": {"me/one": {"pushed": NOW - 50, "main": [["a1", *A]], "sides": {"side": [["a1", *A], ["c1", *C]]}}}, "total": 9, "other": 2}
 put("hub.json", hub)
 d = look()
@@ -89,6 +89,11 @@ check("the hour, the day, the pace and the projects all count what is on the mai
 check("a first look takes few calls", calls(), 5)
 d = look()
 check("and one where nothing was pushed 2", (calls(), d["kinds"]), (2, [1, 1, 1, 1]))
+
+repository("a/clone", [A, B])
+os.remove(BOX + "/data/repositories.json")
+check("a clone further down does not give its name to the commits of a project", look()["project_kinds"], {"one": [1, 1, 1, 1]})
+shutil.rmtree(BOX + "/work/a"), os.remove(BOX + "/data/repositories.json")
 
 # A commit goes its way: a side branch here, there, and then the main one
 one, other = hub["repos"]["me/one"], []
@@ -133,18 +138,33 @@ check("and after it a look reads only what is new", (d["today"], calls()), (256,
 
 # Two repositories with the same commit, one that stands apart, and one of others
 hub["repos"]["me/two"] = {"pushed": NOW - 5, "main": [["x1", *A], ["x2", NOW - 40, "feat: only there"]]}
-hub["repos"]["me/notes"] = {"pushed": NOW - 4, "main": [["s1", NOW - 15, "save"], ["s2", NOW - 14, "save"]], "sides": {"side": [["s3", NOW - 13, "save"]]}}
+hub["repos"]["me/saves"] = {"pushed": NOW - 4, "main": [["s1", NOW - 15, "save"], ["s2", NOW - 14, "save"]], "sides": {"side": [["s3", NOW - 13, "save"]]}}
 hub["repos"]["them/their"] = {"pushed": NOW - 3, "main": [["t1", NOW - 12, "fix: for them"]]}
 hub["repos"]["me/fork"] = {"pushed": NOW - 2, "main": [["f1", NOW - 11, "feat: in a fork"]], "fork": True}
 put("hub.json", hub)
-repository("notes", [(NOW - 15, "save"), (NOW - 9, "save that is not pushed")])
+repository("saves", [(NOW - 15, "save"), (NOW - 9, "save that is not pushed")])
 os.remove(BOX + "/data/repositories.json")
 moment += 3600
 d = look()
 today = read("today.json")
 check("in 2 repositories it counts once, in one of others too, in a fork not", (d["today"], sorted(p for p, *_ in d["projects"]) or None, [c[1] for c in today["commits"] if c[0] in (NOW - 40, NOW - 12, NOW - 11)]), (258, None, ["two", "their"]))
-check("what stands apart counts nowhere, and its number is kept", (today["apart"], [c for c in today["commits"] if c[1] == "notes" and c[3] != 4], sum(d["today_kinds"])), (3, [], 259))
+check("what stands apart counts nowhere, and its number is kept", (today["apart"], [c for c in today["commits"] if c[1] == "saves" and c[3] != 4], sum(d["today_kinds"])), (3, [], 259))
 check("what GitHub's own number has beside ours", {k: d["github"].get(k) for k in ("total", "other", "twice", "apart")}, {"total": 9, "other": 2, "twice": 1, "apart": 3})
+
+# One repository that GitHub does not give: the others count, and the number is never shown as whole
+two = hub["repos"]["me/two"]
+two["main"].append(["x3", NOW - 39, "feat: late"])
+two["pushed"] += 9
+one["main"].append(["late", NOW - 38, "feat: late too", moment + 2])
+one["pushed"] += 1
+hub["silent"] = ["me/two"]
+put("hub.json", hub)
+d = look()
+check("one that GitHub does not give keeps what it had, and the others go on", (d["today_kinds"][0], d["github"]["says"].startswith("Not complete yet: 1 of")), (259, True))
+del hub["silent"]
+put("hub.json", hub)
+d = look()
+check("  it is asked again at the next look, and then the number is whole", (d["today_kinds"][0], d["github"]["says"]), (260, ""))
 
 # GitHub that does not answer
 good, at = d["today_kinds"], moment
@@ -171,11 +191,11 @@ os.remove(HUB + ".broken")
 os.remove(BOX + "/bin/gh")
 check("and a Mac without gh", "gh is not there" in look(PATH=BOX + "/bin:/usr/bin:/bin")["github"]["says"])
 os.symlink(ROOT + "/checks/gh.py", BOX + "/bin/gh")
-put("data/settings.conf", "apart = notes\n")
+put("data/settings.conf", "apart = saves\n")
 moment += 1000
 d = count()
 check("without the line again the numbers of GitHub stay, with their time", (d["today_kinds"], "no line github" in d["github"]["says"]), (good, True))
-put("data/settings.conf", "github = me\napart = notes\n")
+put("data/settings.conf", "github = me\napart = saves\n")
 check("and the next good look takes that away", look()["github"]["says"], "")
 
 # Days of before, counted anew for the new form
@@ -189,19 +209,18 @@ for f in os.listdir(BOX + "/data/days"):
 shutil.rmtree(BOX + "/data/days-before-github", ignore_errors=True)
 noon = lambda i: midnight(i) + 43200
 repository("here", [(noon(1), "feat: yesterday"), (noon(1) + 5, "fix: too"), (noon(2), "feat: before that")], "days")
-two = hub["repos"]["me/two"]
 two["main"] += [["y1", noon(1), "feat: yesterday"], ["y2", noon(20), "feat: long ago"]]
-two["pushed"] = NOW + 1
+two["pushed"] = NOW + 11
 put("hub.json", hub)
 # Yesterday ph's log begins in the middle. The day before was quiet, and the log no longer has it.
-old(1, commits=[[noon(1), "here", False], [noon(1) + 5, "here", True], [noon(1) + 7, "gone", False], [noon(1) + 7, "gone", False], [noon(1) + 9, "notes", False]], sessions=[2.0] * 24, active=900, hours={"here": 48.0}, to_main=[1.0, 2.0, 2.0], asked=[3.0, 4.0])
+old(1, commits=[[noon(1), "here", False], [noon(1) + 5, "here", True], [noon(1) + 7, "gone", False], [noon(1) + 7, "gone", False], [noon(1) + 9, "saves", False]], sessions=[2.0] * 24, active=900, hours={"here": 48.0}, to_main=[1.0, 2.0, 2.0], asked=[3.0, 4.0])
 old(2, commits=[[noon(2), "here", False]], sessions=[0.0] * 24, active=0, hours={})
 old(20, commits=[[noon(20), "two", False], [noon(20) + 1, "gone", False]], sessions=[1.0] * 24, active=600, hours={"two": 24.0}, to_main=[9.0])
 before = {f: open(f"{BOX}/data/days/{f}").read() for f in os.listdir(BOX + "/data/days")}
 aside = lambda: {f: open(f"{BOX}/data/days-before-github/{f}").read() for f in os.listdir(BOX + "/data/days-before-github")}
 look()
 d = day(1)
-check("a day that is counted anew has the new kinds, and each commit that git no longer has", sorted((c[0] - noon(1), c[1], c[3]) for c in d["commits"]), [(0, "here", 0), (5, "here", 3), (7, "gone", 3), (7, "gone", 3), (9, "notes", 4)])
+check("a day that is counted anew has the new kinds, and each commit that git no longer has", sorted((c[0] - noon(1), c[1], c[3]) for c in d["commits"]), [(0, "here", 0), (5, "here", 3), (7, "gone", 3), (7, "gone", 3), (9, "saves", 4)])
 check("  it keeps its hours, where the log begins in the middle of it", (d["sessions"], d["active"], d["hours"], d["to_main"], d["asked"]), ([2.0] * 24, 900, {"here": 48.0}, [1.0, 2.0, 2.0], [3.0, 4.0]))
 check("a quiet day is kept whole", [day(2)[k] for k in ("sessions", "active", "hours")], [[0.0] * 24, 0, {}])
 check("a day without hours has none after it either", [day(3)[k] for k in ("sessions", "active", "hours")], [None] * 3)
@@ -214,7 +233,8 @@ look()
 check("a day that is kept follows what comes to GitHub later, also what this Mac has not", ([(c[0] - noon(2), c[3]) for c in day(2)["commits"]], [(c[1], c[3]) for c in day(7)["commits"]]), ([(0, 0)], [("two", 0)]))
 r = subprocess.run([sys.executable, ROOT + "/report.py", "month", "0", "--page"], capture_output=True, text=True, env={**env, "METRICS_NOW": str(moment)})
 page = json.loads(r.stdout) if r.returncode == 0 else {"charts": [{"title": "Commits", "value": r.stderr}]}
-check("the reports count the same", (page["charts"][0]["value"], [v for v in page["charts"][1]["values"] if v] if len(page["charts"]) > 1 else None), ("262", [1, 1, 1, 1, 258]))
+check("the reports count the same", (page["charts"][0]["value"], [v for v in page["charts"][1]["part"] if v] if len(page["charts"]) > 1 else None), ("264", [1, 1, 1, 1, 260]))
+check("  and a bar has what only waits for a push, and what is on side branches", (page["charts"][1].get("second", [])[-2:], page["charts"][1].get("values", [])[-2:]), ([0, 0], [4, 261]))
 d = day(20)
 check("and an old day that they count anew loses nothing", ([(c[1], c[3]) for c in d["commits"]], d["active"], d["to_main"]), ([("two", 0), ("gone", 3)], 600, [9.0]))
 check("what was laid aside is not written again", aside() == before)

@@ -79,14 +79,14 @@ waits = [wait("harbour", 96, "needs"), wait("tide-table", 41, "needs"), wait("fo
 past = [{"pane": who, "since": midnight(i) + a, "left": midnight(i) + a + dice.randrange(120, 5400), "kind": "needs", "group": "holds"}
         for i in range(DAYS - 9) for a in (dice.randrange(28800, 43200) for _ in range(9)) for who in [dice.choice(SESSIONS)[0]]]
 at_work = {who for who, _ in SESSIONS if [r["state"] for t, r in sorted(log, key=lambda r: r[0]) if r.get("pane") == who][-1:] == ["working"]}
-files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\ngithub = someone\napart = notes\n",
+files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\ngithub = someone\napart = saves\n",
          "ph/log.jsonl": "".join(json.dumps({"t": t * 1000, **r}) + "\n" for t, r in sorted(log, key=lambda r: r[0])),
          "waits.json": json.dumps({"open": waits, "past": past}),
          "ls.json": json.dumps([{"pane": who, "level": "coordinator" if who == p else "worker", "parent": "phantom" if who == p else p, "project": f"{BOX}/work/{p}",
                                  "state": "working" if who in at_work else "idle"} for who, p in SESSIONS])}
 names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
          "METRICS_WAITS": BOX + "/waits.json", "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
-there["someone/notes"] = {"pushed": "", "on": {}, "branches": {}, "main": [[midnight(0) + k * 2400, "save"] for k in range(21)], "side": []}
+there["someone/saves"] = {"pushed": "", "on": {}, "branches": {}, "main": [[midnight(0) + k * 2400, "save"] for k in range(21)], "side": []}
 own = sum(at >= midnight(0) for r in there.values() for at, _ in r["main"]) + 6
 files["data/github.json"] = json.dumps({"account": "someone", "at": NOW - 90, "tried": NOW, "changed": NOW - 90, "unread": [], "today": {"day": time.strftime("%Y-%m-%d", time.localtime(NOW)), "total": own, "other": 6}, "repos": there})
 utc = lambda ago: time.strftime("%Y-%m-%d %H:%M", time.gmtime(NOW - ago * 60))

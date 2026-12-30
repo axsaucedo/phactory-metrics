@@ -61,4 +61,7 @@ elif "viewer{" in asked:
 for part in re.split(r"(?=\b[to]\d+:repository\()", asked)[1:]:
     alias, owner, name = re.match(r'(\w+):repository\(owner:"([^"]+)",name:"([^"]+)"\)', part).groups()
     data[alias] = answer(f"{owner}/{name}", part)
+for name in hub.get("silent", []):  # as GitHub does with one that it cannot read just now
+    for alias in [a for a, o, n in re.findall(r'(\w+):repository\(owner:"([^"]+)",name:"([^"]+)"\)', asked) if f"{o}/{n}" == name]:
+        data[alias] = None
 print(json.dumps({"data": data}))
