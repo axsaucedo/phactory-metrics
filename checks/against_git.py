@@ -99,7 +99,7 @@ now = now or drawn.get("at") or sys.exit("no numbers yet: run count.py first")  
 work = os.path.expanduser(os.environ.get("METRICS_WORK") or read(DATA + "/work").split("\n")[0])
 conf = dict(l.replace(" ", "", 1).split("=", 1) for f in (os.environ.get("METRICS_SETTINGS", ROOT + "/settings.conf"), DATA + "/settings.conf") for l in read(f).split("\n") if "=" in l and l[0] != "#")
 named = dict((x + ":" + x).split(":")[:2] for x in conf.get("on_github", "").split())
-copies = conf.get("copies", "").strip()
+copies = conf.get("copies", "").split()
 mine = {*git(work, "config", "--global", "--get-all", "user.email").split(), *read(DATA + "/me").split()}
 midnight = lambda days: int(time.mktime((*time.localtime(now)[:2], time.localtime(now)[2] - days, 0, 0, 0, 0, 0, -1)))
 starts = [midnight(i) for i in range(8)]
@@ -140,7 +140,7 @@ def commits(r, *what):
 
 
 everywhere, titles, main, late = set(), set(), {}, []
-is_copy = lambda r: bool(copies) and f"/{copies}/" in r
+is_copy = lambda r: any(f"/{name}/" in r for name in copies)
 with concurrent.futures.ThreadPoolExecutor(4) as four:  # each only waits for git
     list(four.map(lambda r: commits(r, "--all"), repos))
 for r in sorted(repos, key=is_copy):
