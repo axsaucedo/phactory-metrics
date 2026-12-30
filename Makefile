@@ -2,6 +2,8 @@
 WORK ?=
 BIN ?= $(HOME)/.local/bin
 LOOK := $(CURDIR)/tmp/look
+# python3 may be a script that looks up its version at each start, as with pyenv. So the real one is looked up once and stands first for all that a check starts.
+REAL = PATH="$$(dirname "$$(python3 -c 'import sys; print(sys.executable)')"):$$PATH"; export PATH;
 
 .PHONY: help setup install uninstall run demo test speed lint look film clean
 help:
@@ -33,16 +35,16 @@ run:
 	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
 
 test: lint
-	@checks/now.py && checks/github.py && checks/report.py && checks/strip.py && checks/keys.py
+	@$(REAL) checks/now.py && checks/github.py && checks/report.py && checks/strip.py && checks/keys.py
 
 speed:
-	@checks/speed.py
+	@$(REAL) checks/speed.py
 
 lint:
 	@sh -n now && sh -n checks/setup.sh && sh -n checks/install.sh && python3 -c "import ast, glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py') + glob.glob('*/*.py')]" && echo "all files can be read"
 
 look:
-	@mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test | ./now demo test ground
+	@$(REAL) mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test | ./now demo test ground
 
 film:
 	@docs/film.py
