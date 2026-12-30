@@ -100,14 +100,14 @@ def look(kept, now, token):
     """Reads what is new into kept, and names there what could not be read. Gives the first thing that went wrong, or an empty text."""
     since, wrong = now - BACK, ""
     me, due = listed(kept, now, token)
-    new, before = {}, lambda r: (len(r["main"]), len(r["side"]))
+    new = {}
     for r in due:
         n = r["nameWithOwner"]
         old = kept["repos"].setdefault(n, {"pushed": None, "on": {}, "branches": {}, "main": [], "side": []})
         old["other"] = bool(r.get("other"))
         aside = count.is_apart(n.split("/")[1])
         # Side branches are read where you decide about the repository. Those of others hold what is not yours to count yet.
-        new[n] = {"pushed": r["pushedAt"], "head": r["defaultBranchRef"]["target"]["oid"][:12], "sides": r["viewerPermission"] == "ADMIN" and not aside, "read": {}, "branches": {}, "size": before(old)}
+        new[n] = {"pushed": r["pushedAt"], "head": r["defaultBranchRef"]["target"]["oid"][:12], "sides": r["viewerPermission"] == "ADMIN" and not aside, "read": {}, "branches": {}}
 
     def part(task):
         """What to ask for a task: (which, repository, cursor, branch)."""
@@ -155,7 +155,11 @@ def look(kept, now, token):
 
     def add(there, more):
         known = {tuple(c) for c in there}
-        there += [c for c in more if tuple(c) not in known and not known.add(tuple(c))]
+        more = [c for c in more if tuple(c) not in known and not known.add(tuple(c))]
+        if more:
+            there += more
+            # Higher each time: a count may come between two rounds of this look, and has to see that there is more since.
+            kept["changed"] = max(now, kept.get("changed", 0) + 1)
 
     def several(tasks):
         try:
@@ -166,8 +170,6 @@ def look(kept, now, token):
     def close(n):
         """Keeps a repository that is read to its end."""
         r, old = new.pop(n), kept["repos"][n]
-        if before(old) != r["size"]:
-            kept["changed"] = now
         old |= {k: r[k] for k in ("pushed", "on", "branches")}
 
     todo = [(which, n, None, None) for n in new for which in ("main", "refs") if which == "main" or new[n]["sides"]]
@@ -194,8 +196,6 @@ def look(kept, now, token):
         except OSError:
             pass  # it only stands beside our own number, and the screen leaves it out
     # What came of the others before they failed counts too, but they stay open.
-    if any(before(kept["repos"][n]) != r["size"] for n, r in new.items()):
-        kept["changed"] = now
     kept["unread"] = sorted(new)
     return wrong
 

@@ -239,6 +239,17 @@ d = day(20)
 check("and an old day that they count anew loses nothing", ([(c[1], c[3]) for c in d["commits"]], d["active"], d["to_main"]), ([("two", 0), ("gone", 3)], 600, [9.0]))
 check("what was laid aside is not written again", aside() == before)
 
+# A look takes several rounds, and the count of a minute may come between two of them
+two["main"].append(["z1", noon(2) + 60, "feat: in the first round"])
+two["pushed"] += 1
+one["main"] = [["r" + c[0], *c[1:]] for c in one["main"]] + [["z2", noon(2) + 61, "feat: in the last round"]]
+one["pushed"] += 1
+put("hub.json", hub)
+put("hub.json.between", [sys.executable, ROOT + "/count.py"])
+look()
+check("a count came in the middle of the look", os.path.exists(HUB + ".between"), False)
+check("  and a day that is kept has what came before it and after it", [c[0] - noon(2) for c in day(2)["commits"] if c[0] >= noon(2) + 60], [60, 61])
+
 token = subprocess.run(["grep", "-rl", "made-up-token", BOX], capture_output=True, text=True).stdout.split()
 check("the token is in no file and no command line", [f for f in token if not f.endswith("/bin/gh")], [])
 shutil.rmtree(BOX)

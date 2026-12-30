@@ -3,8 +3,9 @@
 
   $HUB   {"repos": {"me/one": {"pushed": SEC, "main": [[id, second, title], ...], "sides": {"branch": [...]}}}, "total": N, "other": N}
 Each call is a line in $HUB.calls. With $HUB.slow it says nothing for so many seconds, with $HUB.broken it fails.
+$HUB.between is a command that runs once, before the answer to a second page: what else happens in the middle of a look.
 """
-import json, os, re, sys, time
+import json, os, re, subprocess, sys, time
 
 HUB = os.environ["HUB"]
 if sys.argv[1:3] == ["auth", "token"]:
@@ -18,6 +19,11 @@ if os.path.exists(HUB + ".slow"):
 if os.path.exists(HUB + ".broken") or os.environ.get("GH_TOKEN") != "made-up-token":
     sys.exit("no way to GitHub")
 asked = sys.stdin.read()
+if 'after:"' in asked and os.path.exists(HUB + ".between"):
+    with open(HUB + ".between") as f:
+        between = json.load(f)
+    os.remove(HUB + ".between")
+    subprocess.run(between, check=True, stdout=subprocess.DEVNULL)
 with open(HUB) as f:
     hub = json.load(f)
 iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
