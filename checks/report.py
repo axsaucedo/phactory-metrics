@@ -110,6 +110,8 @@ for kind in ("day", "week", "month"):
         check(f"the {kind} as a picture of {size}, all parts of it", (len(got["charts"]), None in got["charts"], len(got["areas"]) > 7), (8, False, True))
 words = subprocess.run([sys.executable, ROOT + "/report.py", "day", "1"], capture_output=True, text=True, env=env).stdout
 check("letters into a file", (time.strftime("%A", time.localtime(midnight(1))) in words, str(made(1)) in words, "\x1b" in words), (True, True, False))
+alone = subprocess.run([sys.executable, ROOT + "/report.py"], capture_output=True, text=True, env=env)
+check("without a word it says what to type, and whose charts it needs", (alone.returncode, "report.py day|week|month" in alone.stderr, "phantom-charts" in alone.stderr), (1, True, True))
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
