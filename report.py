@@ -96,7 +96,7 @@ def page(kind, back, now, wide=False, roomy=True):
     said = {"day": "the day before", "week": "the week before", "month": "the month before"}[kind]
     hour_target = lambda d: d["target"] / (24 - ((d["rest"][1] - d["rest"][0]) % 24 if d["rest"] else 0))
     if kind == "day":
-        d, begin = these[0], at(back)
+        d = these[0]
         hours = range(24)
         cut = lambda d, f=lambda c: 1: [sum(f(c) for c in d["commits"] if time.localtime(c[0]).tm_hour == h) for h in hours]
         ahead = lambda v: [x if not live or h <= time.localtime(now).tm_hour else None for h, x in zip(hours, v)]

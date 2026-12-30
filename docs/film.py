@@ -3,7 +3,7 @@
 
 e2d test draws without a screen and on a clock of its own. A picture is kept every 100 ms of it, with a line below that says what happens.
 """
-import os, pathlib, shutil, subprocess, sys
+import pathlib, shutil, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]

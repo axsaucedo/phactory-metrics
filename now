@@ -11,7 +11,7 @@ if [ "$1" = demo ]; then
   python3 "$here/docs/demo.py" || exit 1
   . "$here/tmp/demo/env"
   if [ "$2" = strip ]; then shift; fi
-  if [ "$2" = test ]; then shift 2; set -- demo "$@"; test=test; fi
+  if [ "$2" = test ]; then shift 2; set -- demo "$@"; test="test"; fi
 fi
 # The 2D engine: from E2D, or on the PATH, or built in a folder beside this repository, also when this is a worktree of it.
 beside=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$here/.git")")/..
