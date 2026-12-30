@@ -178,7 +178,28 @@ function head(W, right, o = {}) {
 }
 let buttons = [];
 // Only the number and the pace. In a low one without words and hours.
+// Left the hour over the day, as it always was. Right the day adding up, where there is room for both.
 function drawStrip([W, H]) {
+  const both = d.sums && d.last != null && H >= 100 && W >= 900, more = both ? drawSums(W / 2, W, H) : [];
+  drawPace([both ? W / 2 : W, H], both ? W - 14 : 0, more);
+}
+// All commits of today as a line, those of them on main as the fill under it, and yesterday in grey.
+function drawSums(x0, W, H) {
+  const s = d.sums, left = x0 + 128, right = W - 14, t = 26, b = H - 30, end = d.pace_ends, n = s.all.length - 1, was = s.yesterday, all = s.all[n], main = s.main[n];
+  const top = Math.max(1, was[was.length - 1], all) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), at = i => (i == n ? end : i);
+  const line_ = v => v.map((c, i) => [X(at(i)), Y(c)]).filter((p, i, a) => !i || p[0] - a[i - 1][0] > 0.01), size = v => (v > 9999 ? 30 : v > 999 ? 36 : 54);
+  say(num(all), x0 + 14, H / 2 - 62, { fontSize: size(all), fontWeight: 700, fill: INK }); say("today", x0 + 15, H / 2 - 62 + size(all) * 1.22, { fontSize: 18 });
+  say(num(main), x0 + 14, H / 2 + 20, { fontSize: 26, fontWeight: 700, fill: GREEN }); say("on main", x0 + 15, H / 2 + 50, { fontSize: 18, fill: GREEN });
+  for (let i = 0; i <= 24; i += 6) say(two(i), Math.min(X(i * 4), W - 22), b + 5, { fontSize: 17, align: "center" }); out.push(line({ x1: left, x2: right, y1: b, y2: b, stroke: "#ffffff2e", strokeWidth: 1 }));
+  out.push(path({ d: curve(was.map((v, i) => [X(i), Y(v)])), stroke: fade(GREY, 0.75), strokeWidth: 2 }));
+  const pts = line_(s.all), low = line_(s.main), p = pts[pts.length - 1];
+  if (pts.length > 1) { const m = curve(low); out.push(path({ d: m + "L" + [p[0], b] + "L" + [left, b] + "Z", fill: grade(0, 1, fade(GREEN, 0.6), fade(GREEN, 0.16)) }), path({ d: m, stroke: GREEN, strokeWidth: 2 }), path({ d: curve(pts), stroke: PURPLE, strokeWidth: 3.5, glow: { size: 10, color: PURPLE, strength: 0.35 } })); }
+  out.push(circle({ x: p[0], y: p[1], r: 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
+  const words = (i, when) => ["The day until " + when, "commits: " + num(s.all[i]), "on main here: " + num(s.main[i])];
+  return [...was.map((v, i) => (i < n ? [X(i), Y(s.all[i]), ...words(i, quarter(i)), "yesterday: " + num(v)] : [X(i), Y(v), "The day until " + quarter(i), "yesterday: " + num(v), "today: not yet"])).filter(q => Math.abs(q[0] - p[0]) > 1),
+    [...p, ...words(n, clock(d.at)), "older work that came to main today: " + num(s.older)]];
+}
+function drawPace([W, H], end, more) {
   const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = !!d.failed || present(d) - d.at > 900, since = day(d.at) == day(present(d)) ? clock(d.at) : day(d.at); f = 22;
   if (d.last == null) { say(d.word, 14, H / 2 - 18, { fontSize: 26, fontWeight: 700, fill: c }); return writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, left, right, top: t, bottom: b, points: [], number: { left: 0, right: W, words: [d.word, d.why ?? ""] } })); }
   const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + since : "of " + d.target_hour;
@@ -199,7 +220,7 @@ function drawStrip([W, H]) {
   out.push(circle({ x: p[0], y: p[1], r: low ? 5 : 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
   const points = d.pace_yesterday.map((was, i) => i < last ? [X(i), Y(d.pace[i]), quarter(i), "commits: " + num(d.pace[i]), "yesterday: " + num(was), "target: " + num(goal)] : [X(i), Y(was), quarter(i), "yesterday: " + num(was), "target: " + num(goal), "today: not yet"]).filter(q => q[0] < p[0] - 1 || q[0] > p[0] + 1);
   points.push([p[0], p[1], clock(d.at), "commits: " + num(d.last), "yesterday: " + num(d.yesterday), "target: " + num(goal)]); points.sort((a, b) => a[0] - b[0]);
-  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, state, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } }));
+  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, state, left, right: end || right, top: t, bottom: b, points: [...points.map(([x, y, when, ...words]) => [x, y, "The hour until " + when, ...words]), ...more].sort((a, b) => a[0] - b[0]).map(([x, y, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words })), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } }));
 }
 // What stands behind the number of the last 60 minutes.
 function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
@@ -321,7 +342,7 @@ function page(k) {
 }
 function view(name) { if (name != "now") return open(name, 0); turn++; rep = null; draw(); if (back) go(0); }
 
-const FORM = 4;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
+const FORM = 6;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
 const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
 const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");

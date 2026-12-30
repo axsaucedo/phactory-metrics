@@ -48,6 +48,12 @@ The Floor shows the pace over the day at its very top. `now strip` writes it as 
 
 To start git for each repository was nearly all that a count cost. So what git said is kept in `data/logs.json`, and asked again only where a branch, a tag or the settings have changed. A count takes about one second of a core, and nine where all is new.
 
+Beside the pace stands the day adding up, where the strip is wide enough for both: all commits as a line, those of them on main as the fill, yesterday in grey. The pace says how fast it goes now, and the fill says what is finished. Pushed or not makes no difference, since a push comes only a few times a day.
+
+When a commit came to main is read from the merges in its history. `checks/against_git.py` compares that with git's own list of when the branch moved, and shares no code with the counting. A fast-forward leaves no merge, so its commits count from their own time.
+
+**Not taken:** main by the hour. Work comes to main in batches, so most hours would stand at 0. Nor a commit only once it is pushed, for the same reason.
+
 **Not taken:** two panes. They need two programs that stay, and a window that is high enough for both.
 
 ## How it is verified

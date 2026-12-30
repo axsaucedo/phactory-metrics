@@ -49,6 +49,26 @@ for w, h in ((608, 231), (1040, 231), (608, 66), (1040, 66), (997, 217), (300, 1
     done = [p for p in d["points"] if p["words"][1].startswith("commits")]
     off = [p for p in done if not any(at(p["x"], y)[3] > 120 and at(p["x"], y)[2] > 150 for y in range(max(0, int(p["y"]) - 2), min(h, int(p["y"]) + 3)))]
     check("  and each lies on the curve that is drawn", len(off), 0)
+
+# The day adding up stands on the right where there is room for both, and only there.
+sums, whole = now["sums"], lambda d: [p for p in d["points"] if p["words"][0].startswith("The day until")]
+for w, h, there in ((1040, 231, True), (1792, 231, True), (608, 231, False), (1040, 66, False)):
+    strip(w, h, out="both")
+    px, d = read("both")
+    at = lambda x, y: px[(int(y) * w + int(x)) * 4:][:4]
+    day = whole(d)
+    check(f"{w} by {h}: the day adding up is {'there' if there else 'not there'}", len(day) > 90, there)
+    if there:
+        done = [p for p in day if p["words"][1].startswith("commits")]
+        says = [[int(p["words"][k].split(": ")[1].replace(",", "")) for k in (1, 2)] for p in done]
+        check("  its points stand on the right half, and those of the hour on the left", (min(p["x"] for p in day) > w / 2, max(p["x"] for p in d["points"] if p not in day) < w / 2), (True, True))
+        check("  they say what was counted, and older work apart", (says[-1], says[0], done[-1]["words"][3]), ([sums["all"][-1], sums["main"][-1]], [sums["all"][0], sums["main"][0]], f"older work that came to main today: {sums['older']}"))
+        # Straight down from an earlier point it is green until the ground, from the height that its own two numbers give.
+        p, (all_, main), foot = done[-6], says[-6], int(d["bottom"])
+        green = [y for y in range(int(d["top"]), foot) if at(p["x"], y)[1] > at(p["x"], y)[2] and at(p["x"], y)[3] > 30]
+        want = foot - (foot - p["y"]) * main / all_
+        check("  the fill is as high as its number", (abs(green[0] - want) < 4, len(green) > 0.95 * (foot - green[0])), (True, True))
+d = read()[1]
 last = [p for p in d["points"] if p["words"][1].startswith("commits")][-1]
 check("the last point and the number say what was counted", (last["words"][1], d["number"]["words"][1], d["at"], d["old"]), (f"commits: {now['last']}", f"commits: {now['last']}", now["at"], False))
 

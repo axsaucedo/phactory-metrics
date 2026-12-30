@@ -67,6 +67,8 @@ def history(project, commits):
 
 for p, commits in made.items():
     subprocess.run(["git", "init", "-q", "-b", "main", f"{BOX}/work/{p}"], check=True)
+    if p != "foghorn":  # one has no repository at GitHub
+        subprocess.run(["git", "-C", f"{BOX}/work/{p}", "remote", "add", "origin", f"https://github.com/me/{p}.git"], check=True)
     subprocess.run(["git", "-C", f"{BOX}/work/{p}", "fast-import", "--quiet", "--force"], input=history(p, commits), text=True, check=True)
 wait = lambda who, ago, kind: {"pane": who, "waiting_since": NOW - ago * 60, "kind": kind, "state": "idle", "group": "holds"}
 waits = [wait("harbour", 96, "needs"), wait("tide-table", 41, "needs"), wait("foghorn", 7, "permission")]

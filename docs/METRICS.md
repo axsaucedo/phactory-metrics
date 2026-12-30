@@ -3,6 +3,7 @@
 | Number | How it is counted |
 |---|---|
 | **Commits** | On all branches of all repositories in your folder, by the time they were made. Each once, also if it stands in several copies: the same second and title is the same commit. Merges count |
+| **On main** | In the strip, the green part of the day: commits written today that are on the main branch here by then, pushed or not, in projects with a repository at GitHub. Of several folders with the same repository the highest counts. Older work that came to main today isn't in it, and the box at the pointer says how much that is. So the green never passes the line |
 | **The word** | The last 60 minutes against a 24th of the day's target: On target, Nearly from 80%, Behind, Stopped without a commit. In your hours of rest it is Resting, and the other hours need more |
 | **Faster, slower** | Against the 60 minutes before, and the same 60 of yesterday. Under 15% it is "about the same" |
 | **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count. A quiet stretch in the log ends no turn, so hours in which the Mac slept in the middle of one are in it, and it is at most so much |

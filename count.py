@@ -2,7 +2,7 @@
 """Counts how the factory does now, from git and ph's log. Writes data/now.json, which now.js shows, and keeps each finished day.
 
   count.py            count, write data/now.json and the days that are missing
-  count.py --at SEC   the same for an earlier moment, printed and not written
+  count.py --at SEC   the same for an earlier moment, printed and not written. Several, the last one first, give a list from one reading
   count.py --hours SEC   that moment and each full hour before it, 24 in all, in one reading
   count.py --target N [FROM TO]   from now on N commits a day, with rest between these hours of the clock
 
@@ -32,7 +32,7 @@ PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
-FORM = 4  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+FORM = 6  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def clock():
@@ -119,16 +119,37 @@ def owner():
     return mine + lines("me")  # further ones, as the one that GitHub gives out
 
 
-def addresses(r):
-    """The addresses of one repository, looked up again when its settings change."""
+def says(r):
+    """The addresses of one repository, and its names at GitHub. Looked up again when its settings change."""
     try:
         now = os.stat(r + "/.git/config").st_mtime_ns
     except OSError:
-        return []
+        return [], []
     kept = LOGS.get(r)
-    if not kept or kept[0] != now:
-        kept = LOGS[r] = [now, (git(r, "config", "--get-all", "user.email") or "").split()]
-    return kept[1]
+    if not kept or kept[0] != now or len(kept) < 3:
+        said = [l.split(" ", 1) for l in (git(r, "config", "--get-regexp", r"^(user\.email|remote\..*\.url)$") or "").split("\n") if " " in l]
+        there = [re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", v) for k, v in said if k != "user.email"]
+        kept = LOGS[r] = [now, [v for k, v in said if k == "user.email"], [m[1].lower() for m in there if m]]
+    return kept[1], kept[2]
+
+
+def addresses(r):
+    return says(r)[0]
+
+
+def on_github(places):
+    """The folders whose main branch counts as finished work: for each repository at GitHub the highest one that has it as a remote, since the others are clones of it.
+
+    A project that is pushed from another folder has no such remote. The line on_github in settings.conf names it, as folder:repository."""
+    out, taken = [], set()
+    named = dict((n + ":" + n).split(":")[:2] for n in str(settings().get("on_github", "")).split())
+    for r in sorted((r for r in places if os.path.isdir(r) and not is_copy(r)), key=lambda r: (r.count("/"), len(r), r)):
+        name = os.path.basename(r)
+        there = {n.split("/")[1] for n in says(r)[1]} | ({named[name].lower()} if name in named else set())
+        if there and not there & taken:
+            out.append(r)
+        taken |= there
+    return out
 
 
 def commits(now, since, hour, days=8):
@@ -170,17 +191,56 @@ def landed(now, since, places, mine):
     return sorted(out.values(), reverse=True)
 
 
+def history(r, since):
+    """The main branch of a repository from 14 days before a moment on: its commits as (parents, made, at, who, title) by their names, and the newest."""
+    said = next((o for o in (log(r, since - 14 * DAY, m, "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
+    all_, tip = {}, None
+    for line in filter(None, said.split("\n")):
+        h, parents, made, at, who, title = line.split("\x1f", 5)
+        all_[h], tip = (parents.split(), int(made), int(at), who, title), tip or h
+    return all_, tip
+
+
+def reached(since, places):
+    """When each commit of yours first came to the main branch here, pushed or not, as {(second, title): when}. Of those that came since a moment, and maybe older ones."""
+    out, mine = {}, owner()
+    for r in on_github(places):
+        (all_, tip), own, line, there = history(r, since), {*mine, *addresses(r)}, [], set()
+        while tip in all_:
+            line.append(tip)
+            tip = (all_[tip][0] or [None])[0]
+        for step in reversed(line):  # the oldest first, so each commit gets the step of main that brought it
+            todo = [step]
+            while todo:
+                h = todo.pop()
+                if h in there or h not in all_:
+                    continue
+                there.add(h)
+                parents, made, _, who, title = all_[h]
+                todo += parents
+                if who in own:
+                    out[made, title] = min(all_[step][2], out.get((made, title), all_[step][2]))
+    return out
+
+
+def sums(now, times, came):
+    """The day adding up, at each quarter of an hour and now: all commits, and those of them that are on main by then. Older work that came to main today stands apart, so the second never passes the first."""
+    today = midnight(now)
+    yesterday, quarters = midnight(today - HOUR), [*range(today, now + 1, 900), now]
+    kept = kept_day(yesterday)
+    was = [c[0] for c in kept["commits"]] if kept else [t for t in times if yesterday <= t < today]
+    until = lambda v, moments: [bisect.bisect_right(v, t) for t in moments]
+    return {"all": until([t for t in times if today <= t], quarters), "main": until(sorted(max(at, made) for (made, _), at in came.items() if made >= today), quarters),
+            "yesterday": until(was, range(yesterday, today + 1, 900)), "older": sum(made < today <= at <= now for (made, _), at in came.items())}
+
+
 def to_main(a, b, places):
     """What merges brought to the main branches from a to b, as (when, made, minutes on the way), each commit once.
 
     Each repository is read once and its history walked here, since asking git about each merge takes minutes."""
     out, mine = {}, owner()
     for r in filter(os.path.isdir, places):
-        said = next((o for o in (log(r, a - 14 * DAY, m, "--format=%H%x1f%P%x1f%at%x1f%ct%x1f%ae%x1f%s") for m in ("main", "master")) if o is not None), "")
-        all_, tip = {}, None
-        for line in filter(None, said.split("\n")):
-            h, parents, made, at, who, title = line.split("\x1f", 5)
-            all_[h], tip = (parents.split(), int(made), int(at), who, title), tip or h
+        all_, tip = history(r, a)
         if not any(len(x[0]) > 1 and a <= x[2] < b for x in all_.values()):
             continue
         own, line = {*mine, *addresses(r)}, []
@@ -439,6 +499,7 @@ def look(moments, live=False):
         made, unread, done = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
     except OSError as e:
         why = str(e)
+    came = reached(midnight(first), repositories(now)) if made is not None else {}
     ls, work, errors, silent = sessions_now() if live else None, None, [], ""
     try:
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
@@ -446,7 +507,7 @@ def look(moments, live=False):
         silent = f"ph's log cannot be read: {e.strerror or e}"
     rows = waited()
     asked = waits(rows)
-    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) for t in moments]
+    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) | ({"sums": sums(t, [c[0] for c in made], came)} if made is not None else {}) for t in moments]
     if live and made is not None and work is not None and (all_ := pieces()):
         out[0]["scheduled"] = scheduled(now, made, work, all_)
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
@@ -587,7 +648,8 @@ def day_file(d):
 if __name__ == "__main__":
     what, *more = sys.argv[1:] or [""]
     if what == "--at":
-        print(json.dumps(look([int(more[0])])[0]))
+        out = look([int(t) for t in more])
+        print(json.dumps(out if len(more) > 1 else out[0]))
     elif what == "--hours":
         print(json.dumps(look([int(more[0]) - i * HOUR for i in range(24)])))
     elif what == "--target":

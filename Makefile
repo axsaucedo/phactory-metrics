@@ -36,7 +36,7 @@ run:
 	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
 
 test: read
-	@$(REAL) checks/now.py && checks/report.py && checks/strip.py && checks/keys.py
+	@$(REAL) checks/now.py && checks/against_git.py && checks/report.py && checks/strip.py && checks/keys.py
 
 speed:
 	@$(REAL) checks/speed.py
@@ -56,7 +56,7 @@ lint: read
 #   clean.py    needs data/ of the Mac that works on it, and finds common words too if a folder has such a name. So a person reads it before a commit
 # make film isn't in it either, since it writes docs/film.webp anew.
 JOBS := 4
-SIDE := setup files lint look now report strip keys
+SIDE := setup files lint look now against_git report strip keys
 TIMED := speed
 OTHERS := setup.sh now.test install.sh clean.py
 RESULTS := $(CURDIR)/tmp/test-all
