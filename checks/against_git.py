@@ -76,7 +76,12 @@ def made_up():
     os.makedirs(f"{BOX}/work/deep")
     subprocess.run(["git", "clone", "-q", light, f"{BOX}/work/deep/lighthouse"], check=True)  # a clone, which counts the same work no second time
     git(f"{BOX}/work/deep/lighthouse", "remote", "set-url", "origin", "https://github.com/me/lighthouse.git")
-    for name, text in {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 240\nusual = 5\non_github = boat-here:boat\n", "ph/log.jsonl": json.dumps({"t": noon * 1000, "op": "version"}) + "\n",
+    carried = git(light, "log", "-1", "--format=%s", "today").strip()
+    for i, name in enumerate(("archive/old", "mirrors/new")):                               # 2 folders of copies: work of the lighthouse a second time, and 1 commit that only they have
+        r = project(name)
+        for t, title in ((noon - 90 * 60 + i * 60, carried), (noon - 80 * 60 + i * 60, "feat: only in copies")):
+            git(r, "commit", "-q", "--allow-empty", "-m", title, **at(t))
+    for name, text in {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 240\nusual = 5\ncopies=mirrors archive\non_github = boat-here:boat\n", "ph/log.jsonl": json.dumps({"t": noon * 1000, "op": "version"}) + "\n",
                        "waits.json": '{"open": [], "past": []}'}.items():
         with open(f"{BOX}/{name}", "w") as f:
             f.write(text)
@@ -97,7 +102,7 @@ DATA = os.environ.get("METRICS_DATA", ROOT + "/data")
 drawn = json.loads(read(DATA + "/now.json") or "{}") if REAL else {}
 now = now or drawn.get("at") or sys.exit("no numbers yet: run count.py first")  # the moment that the strip shows
 work = os.path.expanduser(os.environ.get("METRICS_WORK") or read(DATA + "/work").split("\n")[0])
-conf = dict(l.replace(" ", "", 1).split("=", 1) for f in (os.environ.get("METRICS_SETTINGS", ROOT + "/settings.conf"), DATA + "/settings.conf") for l in read(f).split("\n") if "=" in l and l[0] != "#")
+conf = dict(map(str.strip, l.split("=", 1)) for f in (os.environ.get("METRICS_SETTINGS", ROOT + "/settings.conf"), DATA + "/settings.conf") for l in read(f).split("\n") if "=" in l and l[0] != "#")
 named = dict((x + ":" + x).split(":")[:2] for x in conf.get("on_github", "").split())
 copies = conf.get("copies", "").split()
 mine = {*git(work, "config", "--global", "--get-all", "user.email").split(), *read(DATA + "/me").split()}
@@ -214,8 +219,8 @@ else:
     check("the line at each quarter of an hour of today", s["all"], [c[0] for c in curve])
     check("and the fill", s["main"], [c[1] for c in curve])
     check("yesterday at each quarter", s["yesterday"], [sum(starts[1] <= c[0] <= t for c in everywhere) for t in range(starts[1], starts[0] + 1, 900)])
-    # By hand: 6 and 2 in lighthouse with their merges, 2 on a branch and 1 straight onto main in harbour, 2 in shed, 3 in boat-here. Without the branch and shed 12 are left.
-    check("made up so that each kind is there: today's line, fill and older work", rows[0][1], [16, 12, 2])
+    # By hand: 6 and 2 in lighthouse with their merges, 2 on a branch and 1 straight onto main in harbour, 2 in shed, 3 in boat-here, 1 in the copies. Without the branch, shed and the copies 12 are left.
+    check("made up so that each kind is there: today's line, fill and older work", rows[0][1], [17, 12, 2])
     shutil.rmtree(BOX)
     print("all right" if not failed else f"{failed} wrong")
 sys.exit(failed > 0)
