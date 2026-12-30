@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The report for a day, a week or a month, drawn by the charts of terminal-charts.
+"""The report for a day, a week or a month, drawn by the charts of phantom-charts.
 
   report.py day|week|month [BACK]                    in this terminal, or as letters into a file. BACK: so many days, or weeks, earlier
   report.py day|week|month BACK --png FILE WxH       a picture, and on standard output where each mark is
