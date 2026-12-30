@@ -18,20 +18,9 @@ KEPT = 37  # days: a month, and the week before it
 
 def read_days(now):
     """The last days by their midnight, today among them, the moment until which today is counted, and what could not be read."""
-    days, until, unread = kept_days(now)
-    for d in filter(None, days.values()):
-        d["all"], d["commits"] = d["commits"], [c for c in d["commits"] if count.counts(c)]
-    return days, until, unread
-
-
-def kept_days(now):
-    """The same with all commits, also those that are not on the main branch at GitHub."""
     today = count.midnight(now)
     days = {d: count.kept_day(d) for d in (count.midnight(today - i * count.DAY + count.HOUR) for i in range(1, KEPT))}
     kept, missing, unread = count.read(count.DATA + "/today.json"), [d for d in days if not days[d]], []
-    if any(d and not d["github"] for d in days.values()) and count.hub():  # kept before GitHub was read
-        names = count.names_there(count.repositories(now, KEPT + 8))
-        days = {d: day if not day or day["github"] else count.follow(d, day, names) for d, day in days.items()}
     fresh = kept and kept.get("form") == count.DAY_FORM and kept["day"] == time.strftime("%Y-%m-%d", time.localtime(now)) and now - kept["until"] < 180
     if fresh and not missing:
         return days | {today: kept}, kept["until"], unread
@@ -50,7 +39,7 @@ def kept_days(now):
         end = now if d == today else count.midnight(d + count.DAY + count.HOUR)
         days[d] = count.day_of(d, end, s, made, work, rows, project, landings)
         if d != today and not unread:
-            count.keep(d, days[d])
+            count.save(count.day_file(d), days[d])
     return days, now, unread
 
 
@@ -64,15 +53,6 @@ def half(values):
 
 def total(days):
     return sum(len(d["commits"]) for d in days)
-
-
-PLACES = ("on main, pushed", "on main, not pushed", "on a side branch, pushed", "on a side branch, not pushed")
-
-
-def places(commits):
-    """How many of them are on each of the 4 places."""
-    n = collections.Counter(c[3] for c in commits)
-    return [n[k] for k in range(4)]
 
 
 def by_project(days):
@@ -102,8 +82,7 @@ def page(kind, back, now, wide=False, roomy=True):
         ahead = lambda v: [x if not live or h <= time.localtime(now).tm_hour else None for h, x in zip(hours, v)]
         labels, spans = [f"{h:02}" for h in hours], [f"{h:02}:00 to {(h + 1) % 24:02}:00" for h in hours]
         resting = lambda h: d["rest"] and (h - d["rest"][0]) % 24 < (d["rest"][1] - d["rest"][0]) % 24
-        values, earlier = ahead(cut(d)), cut(before[0]) if before else None
-        four = ahead([places(c for c in d["all"] if time.localtime(c[0]).tm_hour == h) for h in hours])
+        values, fixes, earlier = ahead(cut(d)), ahead(cut(d, lambda c: c[2])), cut(before[0]) if before else None
         target, name = [None if resting(h) else round(hour_target(d)) for h in hours], f"target {round(hour_target(d))}"
         sessions = ahead([*(d["sessions"] or [None] * 24), *[None] * 24][:24])
         rest = [] if not d["rest"] else [d["rest"]] if d["rest"][0] < d["rest"][1] else [r for r in ([0, d["rest"][1]], [d["rest"][0], 24]) if r[0] < r[1]]
@@ -113,7 +92,7 @@ def page(kind, back, now, wide=False, roomy=True):
         order = [i + back * span for i in reversed(range(span))]
         labels = [date(i, "%a") if kind == "week" else date(i, "%-d") if (span - 1 - k) % 5 == 0 else "" for k, i in enumerate(order)]
         spans = [date(i, "%A %-d %B") for i in order]
-        values, four = [len(d["commits"]) for d in these], [places(d["all"]) for d in these]
+        values, fixes = [len(d["commits"]) for d in these], [sum(c[2] for c in d["commits"]) for d in these]
         earlier, rest = [len(d["commits"]) for d in before] if before else None, []
         target, name = [d["target"] for d in these], "target" if len({d["target"] for d in these}) > 1 else f"target {these[-1]['target']:,}"
         passed = [(now - today) / count.HOUR if live and k == span - 1 else 24 for k in range(span)]
@@ -122,21 +101,10 @@ def page(kind, back, now, wide=False, roomy=True):
         each, needed, at_work = "Commits a day", hour_target(these[-1]) / s["usual"], "Sessions at work, on average"
     n, h = by_project(these)
     was = by_project(before)[0] if before else None
-    # Also a project of which nothing counts yet is one that was worked on.
-    of = collections.defaultdict(list)
-    for c in (c for d in these for c in d["all"] if c[3] < count.APART):
-        of[c[1]].append(c)
-    ranked = sorted(of, key=lambda p: (-n[p], -len(of[p]), p))
-    top, rest_of = ranked[:8], ranked[8:]
-    pushed = bool(count.hub())
-    beside = lambda k: " ".join(f"+{x:,}" for x in (k[1:] if pushed else [k[3]]))
-    note_of = lambda p, k: ", ".join([*([beside(k)] if kind == "day" else []), *([f"{h[p]:.0f} h"] if h[p] >= 0.5 else [])])
-    rows, row_places = [], []
-    for name_, some in [*((p, [p]) for p in top), *([(f"{len(rest_of)} others", rest_of)] if rest_of else [])]:
-        k = places(c for p in some for c in of[p])
-        said_ = note_of(name_, k)
-        row_places.append(k)
-        rows.append({"name": name_, "value": sum(n[p] for p in some)} | ({"earlier": was[name_] if name_ in top else sum(was.values()) - sum(was[p] for p in top)} if before else {}) | ({"note": said_} if said_ else {}))
+    top = [p for p, _ in n.most_common(8)]
+    rows = [{"name": p, "value": n[p]} | ({"earlier": was[p]} if before else {}) | ({"note": f"{h[p]:.0f} h"} if h[p] >= 0.5 else {}) for p in top]
+    if len(n) > 8:
+        rows.append({"name": f"{len(n) - 8} others", "value": sum(n.values()) - sum(n[p] for p in top)} | ({"earlier": sum(was.values()) - sum(was[p] for p in top)} if before else {}))
     made, goal = total(these), sum(d["target"] for d in these)
     under = [f"{said}: {total(before):,}", f"{made - total(before):+,}"] if before else []
     if live and before:  # what is not over is compared with the same part of the one before
@@ -146,20 +114,15 @@ def page(kind, back, now, wide=False, roomy=True):
     active, main, asked, fixed = sum(d["active"] for d in seen), [m for d in these for m in d["to_main"]], [m for d in these for m in d["asked"]], sum(c[2] for d in these for c in d["commits"])
     whole = sum((now - today) // 60 if live and d is these[-1] else 1440 for d in seen)
     marks = {"labels": labels, "spans": spans} | ({"now": place} if live else {})
-    shades = ("bright: main here; pale: side branches" if not pushed else "bright: main, pushed; middle: main, not pushed; pale: side branches" if wide else
-              "bright: main, pushed; middle: main, not pushed; pale: side" if roomy else "bright: pushed; middle: not; pale: side")
-    # The bar is all that was written. Its foot counts, then comes what only waits for a push, and pale what is on side branches.
-    bars = {"kind": "bars", "title": each, "unit": "commits", "values": [k and sum(k) for k in four], "target": target, "target_name": name, "part": values, "part_name": PLACES[0] if pushed else "on main here", "note": shades, **marks}
-    if pushed:
-        bars |= {"second": [k and k[1] for k in four], "second_name": PLACES[1]}
+    bars = {"kind": "bars", "title": each, "unit": "commits", "values": values, "target": target, "target_name": name, "part": fixes, "part_name": "of them fixes", **marks}
     if earlier:
-        bars |= {"earlier": earlier, "earlier_name": said}
+        bars |= {"earlier": earlier, "earlier_name": said, "note": "grey: " + said}
     if rest:
         bars["rest"] = rest
     lost = h[""]
     large = {"kind": "large", "title": "Commits", "value": f"{made:,}", "of": f"of {goal:,}", "under": under, "unit": "commits", "values": values, **marks}
     line = {"kind": "line", "title": at_work, "unit": "sessions", "values": sessions, "target": round(needed, 1), "target_name": f"needed {needed:.0f}", **marks}
-    projects = {"kind": "rows", "title": "Projects", "note": ("commits, hours of sessions" if kind != "day" else "+side branches, hours" if not pushed else "+main, not pushed +side, pushed +side, not pushed" + (", hours of sessions" if wide else "") if roomy else "+not pushed +side pushed +side not") + (f", {lost:.0f} h without a project" if lost >= 0.5 and wide else ""), "unit": "commits", "rows": rows} | ({"earlier_name": said} if before else {})
+    projects = {"kind": "rows", "title": "Projects", "note": "commits, hours of sessions" + (f", {lost:.0f} h without a project" if lost >= 0.5 and wide else ""), "unit": "commits", "rows": rows} | ({"earlier_name": said} if before else {})
     # In a narrow pane two of them stand side by side with room for about 13 letters behind the number.
     hours = f"{minutes(active)} of {minutes(whole)}" if roomy else f"{active / 60:.0f} of {whole / 60:.0f} h"
     half_of = "half of " if roomy else "of "
@@ -170,18 +133,7 @@ def page(kind, back, now, wide=False, roomy=True):
         ("A question waited", half(asked), f"{half_of}{len(asked)}"))]
     # Two columns are filled in this order, and the line can grow where the rows cannot.
     charts = [large, bars, projects, line, *numbers] if wide else [large, bars, line, projects, *numbers]
-    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else count.from_github(count.clock())["says"] if count.settings().get("github") or pushed else "", "charts": charts,
-            "places": {charts.index(bars): four, charts.index(projects): row_places}}
-
-
-def all_places(areas, places):
-    """The box of the pointer on a bar or a project has all 4 places, which a chart itself cannot name."""
-    names = PLACES if count.hub() else ("", "on main here", "", "on side branches")
-    for a in areas:
-        k = places.get(a["chart"], [])[a["index"]:][:1]
-        if k and k[0]:
-            others = [v for v in a["values"] if v["name"] != "commits" and v["name"] not in PLACES and v["name"] != "on main here"]
-            a["values"] = [{"name": n, "value": v} for n, v in zip(names, k[0]) if n] + [{"name": "together", "value": sum(k[0])}] + others
+    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else "", "charts": charts}
 
 
 if __name__ == "__main__":
@@ -191,7 +143,6 @@ if __name__ == "__main__":
     size = more[more.index("--png") + 2] if "--png" in more else ""
     wide = int(size.split("x")[0]) > 1500 if size else os.get_terminal_size().columns > 93 if sys.stdout.isatty() else False
     p = page(kind, int(more[0]) if more and more[0].isdigit() else 0, count.clock(), wide, not size or int(size.split("x")[0]) > 760)
-    four = p.pop("places")
     if "--page" in more:
         print(json.dumps(p, indent=1))
         sys.exit()
@@ -205,11 +156,7 @@ if __name__ == "__main__":
             for old in (f"{folder}/{f}" for f in os.listdir(folder)):
                 if time.time() - os.path.getmtime(old) > 60:
                     os.remove(old)
-        r = subprocess.run([CHARTS, "--png", picture, "--size", size], input=json.dumps(p), text=True, stdout=subprocess.PIPE)
-        if r.returncode == 0:
-            said = json.loads(r.stdout)
-            all_places(said["areas"], four)
-            print(json.dumps(said))
+        r = subprocess.run([CHARTS, "--png", picture, "--size", size], input=json.dumps(p), text=True)
     else:
         r = subprocess.run([CHARTS], input=json.dumps(p), text=True)
     sys.exit(r.returncode)

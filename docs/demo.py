@@ -26,7 +26,6 @@ shutil.rmtree(BOX, ignore_errors=True)
 for d in ("work", "ph", "data"):
     os.makedirs(f"{BOX}/{d}")
 made, log = {p: [] for p in PROJECTS}, []
-there, chance = {}, random.Random(3)  # what the made-up GitHub has
 for i in range(DAYS, -1, -1):
     grown = (0.35 + 0.65 * (DAYS - i) / DAYS) * dice.uniform(0.75, 1.2) * (0.35 if time.localtime(midnight(i)).tm_wday == 6 else 1)
     for h, n in enumerate(TODAY if i == 0 else YESTERDAY if i == 1 else [round(n * grown) for n in USUAL]):
@@ -45,7 +44,7 @@ log += [(t, {"op": "version"}) for t in range(midnight(DAYS - 9), NOW + 1, 60)]
 
 def history(project, commits):
     """Some commits on a branch, and then the merge that brings them to main, over and over, as git fast-import reads it."""
-    out, mark, main, commits, on, side_ = [], 0, 0, sorted(commits), [], []
+    out, mark, main, commits = [], 0, 0, sorted(commits)
 
     def commit(branch, at, title, *parents):
         nonlocal mark
@@ -62,12 +61,7 @@ def history(project, commits):
         landing = some[-1][0] + dice.randrange(60, 900)
         if landing <= NOW:
             main = commit("main", landing, f"Merge work: {some[-1][1].split(': ')[1]}", main, side)
-            if chance.random() < (0.97 if landing < NOW - 1500 else 0.8):  # and the others wait for somebody who pushes them
-                on += [*map(list, some), [landing, f"Merge work: {some[-1][1].split(': ')[1]}"]]
-        elif chance.random() < 0.5:
-            side_ += map(list, some)
         out.append(f"reset refs/heads/work\nfrom :{main if landing <= NOW else side}\n")
-    there["someone/" + project] = {"pushed": "", "on": {}, "branches": {}, "main": on, "side": side_}
     return "".join(out)
 
 
@@ -79,16 +73,13 @@ waits = [wait("harbour", 96, "needs"), wait("tide-table", 41, "needs"), wait("fo
 past = [{"pane": who, "since": midnight(i) + a, "left": midnight(i) + a + dice.randrange(120, 5400), "kind": "needs", "group": "holds"}
         for i in range(DAYS - 9) for a in (dice.randrange(28800, 43200) for _ in range(9)) for who in [dice.choice(SESSIONS)[0]]]
 at_work = {who for who, _ in SESSIONS if [r["state"] for t, r in sorted(log, key=lambda r: r[0]) if r.get("pane") == who][-1:] == ["working"]}
-files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\ngithub = someone\napart = saves\n",
+files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\n",
          "ph/log.jsonl": "".join(json.dumps({"t": t * 1000, **r}) + "\n" for t, r in sorted(log, key=lambda r: r[0])),
          "waits.json": json.dumps({"open": waits, "past": past}),
          "ls.json": json.dumps([{"pane": who, "level": "coordinator" if who == p else "worker", "parent": "phantom" if who == p else p, "project": f"{BOX}/work/{p}",
                                  "state": "working" if who in at_work else "idle"} for who, p in SESSIONS])}
 names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
          "METRICS_WAITS": BOX + "/waits.json", "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
-there["someone/saves"] = {"pushed": "", "on": {}, "branches": {}, "main": [[midnight(0) + k * 2400, "save"] for k in range(21)], "side": []}
-own = sum(at >= midnight(0) for r in there.values() for at, _ in r["main"]) + 6
-files["data/github.json"] = json.dumps({"account": "someone", "at": NOW - 90, "tried": NOW, "changed": NOW - 90, "unread": [], "today": {"day": time.strftime("%Y-%m-%d", time.localtime(NOW)), "total": own, "other": 6}, "repos": there})
 utc = lambda ago: time.strftime("%Y-%m-%d %H:%M", time.gmtime(NOW - ago * 60))
 plan = [("aa1", "harbour", "harbour", "going", 240, 50, "going"), ("aa2", "tide-table", "tide-table", "going", 30, 300, "going"), ("aa3", "foghorn", "", "next", 180, None, ""),
         ("aa4", "harbour", "", "next", 0, None, ""), ("aa5", "tide-table", "tide-table", "going", 600, 90, "review"), ("aa6", "foghorn", "foghorn", "done", 40, 600, "done")]

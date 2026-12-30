@@ -12,7 +12,7 @@ help:
 	@echo "make run WORK=~/code  the screen with your own, from the folder that has your repositories"
 	@echo "make install          the program phactory-metrics into ~/.local/bin, so that the Phactory Floor finds it. BIN=... for another folder"
 	@echo "make uninstall        takes it away again"
-	@echo "make test             all checks"
+	@echo "make test             all checks, about a minute"
 	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"
 	@echo "make test-all         the same, and the pictures and the speed too, up to JOBS=4 side by side. For a merge"
 	@echo "make lint             ruff for Python and shellcheck for the shell scripts, and no fault is let through"
@@ -36,7 +36,7 @@ run:
 	@$(if $(WORK),METRICS_WORK="$(WORK)") ./now
 
 test: read
-	@$(REAL) checks/now.py && checks/github.py && checks/report.py && checks/strip.py && checks/keys.py
+	@$(REAL) checks/now.py && checks/report.py && checks/strip.py && checks/keys.py
 
 speed:
 	@$(REAL) checks/speed.py
@@ -51,15 +51,14 @@ lint: read
 
 # Everything that the project has. Each file in checks/ is a part here or stands in OTHERS with its reason, and one that is in neither makes it fail.
 #   setup.sh    is the part setup: what is missing on this Mac fails there by its name
-#   gh.py       is the made-up GitHub that github.py plays with, and no check
 #   now.test    is played by the part look. Whether the pictures are right only an eye can say
 #   install.sh  is make install and no check
 #   clean.py    needs data/ of the Mac that works on it, and finds common words too if a folder has such a name. So a person reads it before a commit
 # make film isn't in it either, since it writes docs/film.webp anew.
 JOBS := 4
-SIDE := setup files lint look now github report strip keys
+SIDE := setup files lint look now report strip keys
 TIMED := speed
-OTHERS := setup.sh gh.py now.test install.sh clean.py
+OTHERS := setup.sh now.test install.sh clean.py
 RESULTS := $(CURDIR)/tmp/test-all
 RUN_setup = out=$$(checks/setup.sh); echo "$$out"; ! echo "$$out" | grep -q "^missing"
 RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(SIDE:%=%.py) $(TIMED:%=%.py) " in *" $$f "*) ;; *) echo "WRONG checks/$$f is no part of make test-all and has no reason"; exit 1;; esac; done
@@ -86,4 +85,4 @@ film:
 	@docs/film.py
 
 clean:
-	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/hub tmp/report tmp/keys tmp/test-all
+	@rm -rf tmp/demo tmp/look tmp/film tmp/check tmp/report tmp/keys tmp/test-all

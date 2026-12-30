@@ -50,22 +50,8 @@ To start git for each repository was nearly all that a count cost. So what git s
 
 **Not taken:** two panes. They need two programs that stay, and a window that is high enough for both.
 
-## 6. The main number is what is on the main branch at GitHub
-
-The aim is commits on main. A commit counts only if it's on the main branch and that is pushed to GitHub. The target, the pace, the projects and the reports all take this one number, and beside it stands what isn't there yet: on main and not pushed, and on side branches, pushed or not. The first of the 4 that fits counts, and each commit once.
-
-GitHub's own number of a day is another one. It counts a commit in each repository that holds it, and pull requests, and the automatic saves of notes. So those saves stand apart, and the pointer says what lies between the two numbers.
-
-`github.py` asks GitHub beside the count, so that a slow network never holds up the screen. The list of the repositories by their last push says where something has changed, and only those are read. A hash isn't enough to know a commit again, since histories get rewritten: the second and the title are. What was once there stays known in `data/github.json`.
-
-A finished day has the place of each commit and a short sign for its title. So it can follow GitHub for 8 days without git, and no title is kept in it.
-
-**Not taken:** the branches `origin/main` that git has fetched. They're as old as the last fetch, and what somebody merged at GitHub is missing.
-
 ## How it is verified
 
-- **A made-up GitHub** answers the checks: `checks/gh.py` stands in for `gh`, and no check reaches the network. A commit goes from a side branch to main, a history is replaced, and GitHub says nothing.
-- **Old days** that are counted anew are compared with what was there: nothing may be missing.
 - **Made-up hours with known commits and sessions** give the right word and the right cause, one for each row of both tables, for a rest and for a changed target.
 - **Made-up days add up** to their week and month.
 - **An earlier hour** is the same as a count for that very second.

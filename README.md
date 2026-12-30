@@ -1,6 +1,6 @@
 # phactory-metrics
 
-A screen in the terminal that says how your coding agents do **now**: are the last 60 minutes on target, are they faster than the hour before, and what holds them up. A commit counts only if it's on the main branch and that is pushed to GitHub. The sessions at work come from the log of [phactory](https://github.com/axsaucedo/phactory), a terminal multiplexer for agents.
+A screen in the terminal that says how your coding agents do **now**: are the last 60 minutes on target, are they faster than the hour before, and what holds them up. It counts commits from git, and the sessions at work from the log of [phactory](https://github.com/axsaucedo/phactory), a terminal multiplexer for agents.
 
 ![The screen with made-up numbers: the gauge, a new target, who waits, three hours back, the numbers at the pointer, and the reports for a day, a week and a month](docs/film.webp)
 
@@ -9,8 +9,7 @@ A screen in the terminal that says how your coding agents do **now**: are the la
 - A Mac with an Apple chip, and a terminal that shows pictures, such as Ghostty. In tmux the screen is only stray characters.
 - git and Python 3. Xcode's command line tools have both.
 - [phantom-engine](https://github.com/axsaucedo/phantom-engine), the 2D engine that draws the screen, built in a folder beside this one. Its program is called `e2d`. Building it needs [Rust](https://rustup.rs).
-- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too, in a version that knows the second part of a bar. Without it the screen works, and the reports say what is missing.
-- [gh](https://cli.github.com) with a login, to count what is at GitHub. Without it the main branches on your Mac count, and the screen says so.
+- For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too. Without it the screen works, and the reports say what is missing.
 - phactory, for the sessions. Without it the commits are right, and so is the word below the gauge, such as "On target" or "Behind", and what holds you up is "Unknown".
 
 ## Try it
@@ -33,15 +32,6 @@ The first count can take half a minute, and then one a minute takes a few second
 ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 ```
 
-Then say whose commits count, by a file `data/settings.conf`:
-
-```
-github = NAME
-apart = saves
-```
-
-`github` is your account at GitHub, which `gh auth status` has to know. The first look takes some minutes, and then one every five minutes takes a few seconds. `apart` is optional: repositories whose commits are no work, such as automatic saves.
-
 ## The keys
 
 | Key | What it does |
@@ -59,9 +49,9 @@ In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of th
 
 ## What it reads, and what not
 
-Of commits the time, the address and the title. Of sessions only times, states and names, never what was said. With a line `github` it asks GitHub through `gh` for the commits of your account and changes nothing there. The token stays with `gh`. Nothing else leaves your Mac. What was counted stands in `data/`, which git ignores.
+Of commits the time, the address and the title. Of sessions only times, states and names, never what was said. Nothing leaves your Mac. What was counted stands in `data/`, which git ignores.
 
-Beside the number stand the commits that aren't on the main branch at GitHub yet. Of those only the ones with your own addresses are seen: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
+Only commits with your own addresses count: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
 
 [settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors` names their folder, and what has the same title there counts once. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line.
 
@@ -74,12 +64,11 @@ Beside the number stand the commits that aren't on the main branch at GitHub yet
 
 ## How it is checked
 
-`make test` runs all of it, with made-up repositories, sessions and days:
+`make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 87 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
-- `checks/github.py`: 41 checks of the 4 places of a commit, with a GitHub that is made up, and of old days that are counted anew.
+- `checks/now.py`: 64 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/strip.py`: 43 checks of the strip: its size, its points against its own pixels, and when it counts.
+- `checks/strip.py`: 30 checks of the strip: its size, its points against its own pixels, and when it counts.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
 `make test-all` runs these, the pictures and the speed, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge.
