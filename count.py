@@ -176,7 +176,7 @@ def from_github(now):
         late = now - kept["at"] > 900
         why = "" if not late else "no line github in settings.conf" if not name else kept.get("failed")
         return {"read": True, "at": kept["at"], "unread": kept.get("unread", []), "says": time.strftime("GitHub is as of %-d %b %H:%M", time.localtime(kept["at"])) + (": " + why if why else "") if late else ""}
-    return {"read": False, "unread": [], "says": "Without a line github in settings.conf, the main branches on this Mac count" if not name else "GitHub is not read yet: " + kept.get("failed", "the first time takes some minutes")}
+    return {"read": False, "set": bool(name), "unread": [], "says": "Without a line github in settings.conf, the main branches on this Mac count" if not name else "GitHub is not read yet: " + kept.get("failed", "the first time takes some minutes")}
 
 
 def counts(c):
@@ -252,9 +252,9 @@ def commits(now, since, hour, days=8):
             continue
         own, name, copy, apart = {*mine, *addresses(r)}, os.path.basename(r), is_copy(r), is_apart(os.path.basename(r))
         # The same commit may be on a side branch as well, by an older copy of itself.
-        all_, sides = out.split("\n"), collections.Counter(sides.split("\n"))
-        often = collections.Counter(l for l in all_ if l in sides)
-        for line in filter(None, all_):
+        sides = collections.Counter(filter(None, sides.split("\n")))
+        often = collections.Counter(filter(sides.__contains__, out.split("\n"))) if sides else {}
+        for line in filter(None, out.split("\n")):
             at, who, title = line.split("\x1f", 2)
             if who in own and since <= int(at) <= now:
                 hub_kind = there.get((int(at), title), [UNPUSHED])[0]

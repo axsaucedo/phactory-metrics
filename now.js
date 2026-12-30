@@ -52,9 +52,14 @@ const heading = (s, more, x, y, w) => { say(s, x + 18, y + 12, bold); say(more, 
 let spots = [];
 const spot = (x, y, width, height, mark, label, lines) => spots.push({ x, y, width, height, mark, label, lines });
 
+// Where the commits are that are not in the number. Before GitHub was read the number itself is what is on a main branch here.
+const COUNTS = "A commit counts only if it's on the main branch and that is pushed to GitHub.";
+const beside = k => d.github?.read ? "+" + num(k[1]) + " on main, not pushed, +" + num(k[2] + k[3]) + " on side branches" : (d.github?.set ? "GitHub not read yet" : "GitHub is not set") + ": main here, +" + num(k[2] + k[3]) + " on sides";
+const places = k => d.github?.read ? ["on main, pushed: " + num(k[0]), "on main, not pushed: " + num(k[1]), "on a side branch, pushed: " + num(k[2]), "on a side branch, not pushed: " + num(k[3])] : ["on a main branch on this Mac: " + num(k[1]), "on side branches: " + num(k[3])];
+const rule = () => d.github?.read ? [COUNTS, ...(d.github.says ? [d.github.says] : [])] : [d.github?.says ?? ""];
 // Each part draws itself into the place that it is given.
 function gauge(x, y, w, h) {
-  const c = COLOUR[d.word], known = d.last != null, thick = 17, r = Math.min(h - 62, w * 0.21), cx = x + w / 2, cy = y + r + 30, full = d.target_hour * 1.25, at = v => 180 + 180 * Math.min(1, v / full);
+  const c = COLOUR[d.word], known = d.last != null, thick = 17, r = Math.min(h - 62 - f * 1.3, w * 0.21), cx = x + w / 2, cy = y + r + 30, full = d.target_hour * 1.25, at = v => 180 + 180 * Math.min(1, v / full);
   const arcs = (r, a, b, stroke, strokeWidth) => out.push(arc({ x: cx, y: cy, r, start: a, end: b, stroke, strokeWidth }));
   card(x, y, w, h, fade(c, 0.09), fade(c, 0.4));
   arcs(r, 180, 360, "#ffffff14", thick);
@@ -67,12 +72,13 @@ function gauge(x, y, w, h) {
   if (known) say(num(d.last), cx, cy - r * 0.76, { ...mid, fontSize: big, fontWeight: 700, fill: INK });
   say(d.word, cx, cy - (known ? r * 0.1 : r * 0.4), { ...mid, fontSize: Math.max(22, r * 0.25), fontWeight: 700, fill: c });
   if (!known) return say(d.why, x + 18, y + h - 34, { width: w - 36, maxLines: 1, fill: INK });
+  const more = beside(d.kinds); say(more, cx, y + h - f * 1.6, { ...mid, fontSize: Math.min(f * 0.86, f * 0.86 * (w - 36) / textWidth(more, f * 0.86, 400)) });
   const room = (w - 2 * (o + 14)) / 2 - 18, says = s => s.replace(/^(faster|slower) by (.+)$/, "$2 $1").replace("about the same", "about equal");
   [["Hour before", d.before, d.before_says], ["Yesterday", d.yesterday, d.yesterday_says]].forEach(([a, n, [s, way]], i) => {
     const px = i ? x + w - 18 : x + 18, o = { align: i ? "right" : "left" }, yy = y + h / 2 - f * 2.5, clip = (t, size, weight) => (textWidth(t, size, weight) > room ? size * room / textWidth(t, size, weight) : size);
     say(a, px, yy, { ...o, fontSize: clip(a, f, 400) }); say(num(n), px, yy + f * 1.2, { ...o, fontSize: f * 1.7, fontWeight: 700, fill: INK }); say(says(s), px, yy + f * 3.4, { ...o, fontSize: clip(says(s), f, 400), fill: way < 0 ? RED : way > 0 ? GREEN : DIM });
   });
-  spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, "The last 60 minutes", sums());
+  spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, "The last 60 minutes", [...sums(), ...places(d.kinds), ...rule()]);
 }
 // One line: the cause, and nobody who waits. The rest is behind the pointer and Enter.
 function cause(x, y, w, h) {
@@ -83,15 +89,21 @@ function cause(x, y, w, h) {
   spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, name, [...(d.cause_lines ?? []), ...(back ? [] : ["Enter or a click: all of it"])]);
 }
 const LINE = () => f * 2.1;  // the height of a card with one line
+const UNDER = () => f * 1.1;  // and of the small line under today's number
 function tiles(x, y, w, h) {
-  const plan = d.scheduled, tw = (w - 14) / 2, th = plan ? (h - LINE() - 28) / 2 : (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
+  const plan = d.scheduled, tw = (w - 14) / 2, th = (h - 14 - UNDER() - (plan ? LINE() + 14 : 0)) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
   [["Today so far", num(d.today), goal], ["By midnight, at this pace", num(d.by_midnight), goal], ["A session makes", d.each ?? "-", "an hour, usually " + d.usual], ["Fixes in this hour", d.last ? Math.round((d.fixes / d.last) * 100) + "%" : "-", d.fixes + " of " + num(d.last)]].forEach(([a, n, o], i) => {
-    const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14 + (plan ? LINE() + 14 : 0)), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
+    const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + UNDER() + 14 + (plan ? LINE() + 14 : 0)), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th + (i < 2 ? UNDER() : 0));
     say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); say(o, tx + at, ty + 6 + f * 1.44, { width: Math.max(30, tw - at - 12), maxLines: 1 });
   });
+  const k = d.today_kinds, small = f * 0.8, more = d.github?.read ? "+" + num(k[1]) + " not pushed, +" + num(k[2] + k[3]) + " on side branches" : "+" + num(k[2] + k[3]) + " on side branches";
+  const fits = textWidth(more, small, 400) <= tw - 30 ? more : more.replace("side branches", "sides");
+  say(fits, x + 18, y + th - 2, { fontSize: Math.min(small, small * (tw - 30) / textWidth(fits, small, 400)) });
+  const g = d.github ?? {}, own = g.total == null ? [] : ["GitHub's own number: " + num(g.total), ...[["also in a second repository", g.twice], ["repositories that stand apart", g.apart], ["pull requests and the like", g.other]].filter(p => p[1]).map(([a, n]) => "  beside ours, " + a + ": " + num(n))];
+  spot(x, y, tw, th + UNDER(), { x: x + 1, y: y + 1, width: tw - 2, height: th + UNDER() - 2, round: 14 }, "Today so far", [...places(k), ...own, ...rule()]);
   if (!plan) return;
   // The accepted work by itself, without the commits that are made already.
-  const ty = y + th + 14, hours = num(plan.hours < 10 ? plan.hours : Math.round(plan.hours)), says = hours + " agent hours, about " + num(plan.commits < 100 ? plan.commits : Math.round(plan.commits / 10) * 10) + " commits";
+  const ty = y + th + UNDER() + 14, hours = num(plan.hours < 10 ? plan.hours : Math.round(plan.hours)), says = hours + " agent hours, about " + num(plan.commits < 100 ? plan.commits : Math.round(plan.commits / 10) * 10) + " commits";
   const name = "Work scheduled", big = Math.min(f, f * (w - 54) / (textWidth(name, f, 400) + textWidth(says, f, 650)));
   card(x, ty, w, LINE()); say(name, x + 18, ty + (LINE() - big * 1.4) / 2, { fontSize: big }); say(says, x + w - 18, ty + (LINE() - big * 1.4) / 2, { fontSize: big, align: "right", fill: INK, fontWeight: 650 });
   spot(x, ty, w, LINE(), { x: x + 1, y: ty + 1, width: w - 2, height: LINE() - 2, round: 14 }, name, ["pieces: " + plan.pieces + (plan.over ? ", " + plan.over + " over their guess" : ""), "an agent hour: " + plan.each + " commits, in the last 24 hours", "without what waits for you"]);
@@ -151,7 +163,7 @@ function projects(x, y, w, h) {
     const yy = y + HEAD() + i * ROW(), bx = x + 18 + side; say(p, x + 18, yy, { fill: LILAC, width: side - 12, maxLines: 1 });
     if (v) bar(bx, yy + f * 0.2, Math.max(6, (full * v) / most), f * 0.62, grade(1, 0, fade(PURPLE, 0.55), PURPLE)); if (was) bar(bx, yy + f * 0.95, Math.max(4, (full * was) / most), f * 0.22, fade(GREY, 0.7));
     say(num(v), x + w - 18 - n, yy, { fill: INK, align: "right" }); say(num(was), x + w - 18, yy, { align: "right" });
-    spot(x, yy - f * 0.2, w, ROW(), { x: x + 8, y: yy - f * 0.18, width: w - 16, height: ROW() - 2, round: 8 }, p, ["commits in this hour: " + num(v) + (d.last ? ", " + Math.round(100 * v / d.last) + "% of all" : ""), "yesterday at this time: " + num(was)]);
+    spot(x, yy - f * 0.2, w, ROW(), { x: x + 8, y: yy - f * 0.18, width: w - 16, height: ROW() - 2, round: 8 }, p, ["commits in this hour: " + num(v) + (d.last ? ", " + Math.round(100 * v / d.last) + "% of all" : ""), "yesterday at this time: " + num(was), ...(d.project_kinds?.[p] ? places(d.project_kinds[p]) : [])]);
   });
 }
 
@@ -199,7 +211,7 @@ function drawStrip([W, H]) {
   out.push(circle({ x: p[0], y: p[1], r: low ? 5 : 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
   const points = d.pace_yesterday.map((was, i) => i < last ? [X(i), Y(d.pace[i]), quarter(i), "commits: " + num(d.pace[i]), "yesterday: " + num(was), "target: " + num(goal)] : [X(i), Y(was), quarter(i), "yesterday: " + num(was), "target: " + num(goal), "today: not yet"]).filter(q => q[0] < p[0] - 1 || q[0] > p[0] + 1);
   points.push([p[0], p[1], clock(d.at), "commits: " + num(d.last), "yesterday: " + num(d.yesterday), "target: " + num(goal)]); points.sort((a, b) => a[0] - b[0]);
-  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, state, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } }));
+  writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify({ at: d.at, old, state, left, right, top: t, bottom: b, points: points.map(([x, y, when, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words: ["The hour until " + when, ...words] })), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums(), ...(d.github?.says ? [d.github.says] : [])] } }));
 }
 // What stands behind the number of the last 60 minutes.
 function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
@@ -215,10 +227,10 @@ function draw() {
   else head(W, (old && counting ? "counting, " : old ? "old, " : "") + clock(d.at), { fill: old && !counting ? RED : DIM });
   const lines = (n, least, most = 99) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, Math.min(n, most))) });
   const P = {
-    top: { rank: 0, least: cols > 1 ? 210 : 176, draw: gauge }, cause: { rank: 1, least: f * 2.1, draw: cause },
+    top: { rank: 0, least: (cols > 1 ? 210 : 176) + f * 1.3, draw: gauge }, cause: { rank: 1, least: f * 2.1, draw: cause },
     pace: known && { rank: 2, least: cols > 1 ? 230 : Math.min(520, H * 0.33), grows: true, draw: pace },
     waits: d.waits?.length && { rank: 3, ...lines(d.waits.length, 2, cols > 1 ? 99 : 4), draw: waits },
-    tiles: known && { rank: 4, least: f * 6 + 26 + (d.scheduled ? LINE() + 14 : 0), draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3, cols > 1 ? 99 : 6), fills: cols > 1, draw: projects },
+    tiles: known && { rank: 4, least: f * 6 + 26 + UNDER() + (d.scheduled ? LINE() + 14 : 0), draw: tiles }, projects: known && { rank: 5, ...lines(d.projects.length, 3, cols > 1 ? 99 : 6), fills: cols > 1, draw: projects },
     sessions: d.at_work && { rank: 6, least: 230, grows: true, draw: sessions }, landed: known && cols > 1 && { rank: 7, ...lines(d.landed.length, 3), fills: true, draw: landed },
   };
   if (cols == 1) delete P.sessions;
@@ -232,7 +244,7 @@ function draw() {
 
 // The line at the bottom: the keys of this view.
 function foot(W, H) {
-  const note = wrong || rep?.wrong || (!back && !rep && d?.failed && "Counting failed: " + d.failed) || (d?.unread?.length ? "Not read: " + d.unread.join(", ") : "");
+  const note = wrong || rep?.wrong || (!back && !rep && d?.failed && "Counting failed: " + d.failed) || ([...(d?.unread ?? []), ...(d?.github?.unread ?? [])].length ? "Not read: " + [...d.unread, ...d.github.unread].join(", ") : (d?.github?.read || d?.github?.set) && d.github.says || "");
   if (note) { if (floor) out.push(rect({ x: 0, y: H - 40, width: W, height: 40, fill: "#0d0718" })); return say(note, 20, H - 34, { fontSize: 20, fill: RED, width: W - 32, maxLines: 1 }); }
   if (floor) return;
   const all = [...(made ? [["", "made-up"]] : []), ...(rep ? [["← →", "earlier, later"], ["Backspace", "now"]] : back ? [["← →", "an hour"], ["Backspace", "now"]] : [["Enter", "why, who waits"], ["←", "an hour back"]]), ["q", "ends"]];
@@ -298,12 +310,17 @@ const back_ = rect({ x: 0, y: 0, width: 1, height: 1, radius: 12, fill: "#1b1130
 stage.add(tip);
 let hand = null, shown = "";  // where the pointer is, and what the box says now
 const inside = (a, p) => p.x >= a.x && p.x < a.x + a.width && p.y >= a.y && p.y < a.y + a.height;
+// A sentence that is too long for the box goes on in the next line.
+function wrapped(t, room) {
+  const out = [""]; for (const word of t.split(" ")) { const more = out[out.length - 1] + (out[out.length - 1] ? " " : "") + word; if (textWidth(more, f, 650) > room && out[out.length - 1]) out.push(word); else out[out.length - 1] = more; }
+  return t.startsWith("  ") ? [t] : out;
+}
 function aim() {
   const s = hand && !form && picked == null ? spots.find(a => inside(a, hand)) ?? null : null, W = stage.width, H = stage.height;
   under = s; if (!s) { if (shown) { shown = ""; tip.set({ visible: false }); } return; }
   const m = s.mark, flat = !m.width, key = JSON.stringify(s); if (key == shown) return;
   const glide = shown != "", ms = 110, go = (n, to) => (glide && n.visible !== false ? n.to(to, ms, "ease-out") : n.set({ ...to, visible: true })); shown = key;
-  const lines = [s.label, ...s.lines], w = Math.min(W - 16, Math.max(...lines.map((t, i) => textWidth(t, f, i ? 400 : 650))) + 36), h = lines.length * f * 1.4 + 22;
+  const lines = [s.label, ...s.lines].flatMap(t => wrapped(t, Math.min(W - 52, f * 26))), w = Math.min(W - 16, Math.max(...lines.map((t, i) => textWidth(t, f, i ? 400 : 650))) + 36), h = lines.length * f * 1.4 + 22;
   if (words.children.length) words.remove(...words.children.slice());
   words.add(...lines.map((t, i) => text({ text: t, x: 18, y: 10 + i * f * 1.4, fontSize: f, width: w - 30, maxLines: 1, fill: i ? LILAC : INK, fontWeight: i ? 400 : 650 })));
   if (flat) { ring.set({ visible: false }); go(dot, { x: m.x, y: m.y }); } else { dot.set({ visible: false }); ring.set({ radius: m.round }); go(ring, { x: m.x, y: m.y, width: m.width, height: m.height }); }
@@ -321,7 +338,7 @@ function page(k) {
 }
 function view(name) { if (name != "now") return open(name, 0); turn++; rep = null; draw(); if (back) go(0); }
 
-const FORM = 4;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
+const FORM = 5;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
 const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
 const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");
