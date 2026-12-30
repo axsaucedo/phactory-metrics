@@ -74,7 +74,7 @@ day = report("day", 1, "--page")
 made = lambda i: 0 if i == 3 or i < 1 else 40 - i + 2 + (2 if i == 1 else 0)  # the branch and its merge
 check("a day has its commits", (chart(day, "Commits")["value"], chart(day, "Commits")["of"]), (str(made(1)), "of 240"))
 bars = chart(day, "Commits an hour")
-check("each hour has its own", ([(h, v) for h, v in enumerate(bars["values"]) if v], sum(bars["part"])), ([(1, 2), (12, 39), (19, 2)], 2))
+check("each hour has its own, all of it on main here", ([(h, v) for h, v in enumerate(bars["values"]) if v], bars["part"], "second" in bars), ([(1, 2), (12, 39), (19, 2)], bars["values"], False))
 check("against the day before", (sum(bars["earlier"]), chart(day, "Commits")["under"]), (made(2), [f"the day before: {made(2)}", f"+{made(1) - made(2)}"]))
 line = chart(day, "Sessions at work")
 check("sessions at work", (line["values"][9:13], line["target"]), ([0.0, 1.5, 2.0, 0.0], 2.0))
