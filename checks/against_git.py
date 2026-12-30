@@ -2,7 +2,7 @@
 """Compares the day that adds up with git itself. It shares no code with count.py, and takes nothing from it but the numbers that it checks.
 
   checks/against_git.py         made-up projects in tmp/against, part of make test-all
-  checks/against_git.py --real  your own numbers: today at each quarter of an hour, and the end of each of the last 7 days
+  checks/against_git.py --real  your own numbers: those that the strip shows now, at each quarter of an hour, and the end of each of the last 7 days
 
 All commits come from plain git log. What was on main at a moment comes from the list that git itself keeps of when a branch moved here, .git/logs. count.py
 goes by the times of the merges and never reads that list.
@@ -92,8 +92,10 @@ def read(path):
         return ""
 
 
-now = int(time.time()) if REAL else made_up()
+now = 0 if REAL else made_up()
 DATA = os.environ.get("METRICS_DATA", ROOT + "/data")
+drawn = json.loads(read(DATA + "/now.json") or "{}") if REAL else {}
+now = now or drawn.get("at") or sys.exit("no numbers yet: run count.py first")  # the moment that the strip shows
 work = os.path.expanduser(os.environ.get("METRICS_WORK") or read(DATA + "/work").split("\n")[0])
 conf = dict(l.replace(" ", "", 1).split("=", 1) for f in (os.environ.get("METRICS_SETTINGS", ROOT + "/settings.conf"), DATA + "/settings.conf") for l in read(f).split("\n") if "=" in l and l[0] != "#")
 named = dict((x + ":" + x).split(":")[:2] for x in conf.get("on_github", "").split())
@@ -199,7 +201,7 @@ for i, t in enumerate(ends):
         check("  the fill never passes the line", all(m <= a for m, a in zip(s["main"], s["all"])), True)
     else:
         print(f"{day}   all {got[0]:5} and {want[0]:5}   on main {got[1]:5} and {want[1]:5}   older {got[2]:5} and {want[2]:5}" + (f"   not in git's list: {', '.join(unknown)}" if unknown else ""))
-s, quarters = panel[0]["sums"], [*range(starts[0], now + 1, 900), now]
+s, quarters = drawn.get("sums") or panel[0]["sums"], [*range(starts[0], now + 1, 900), now]
 curve = [by_git(starts[0], t)[0] for t in quarters]
 if REAL:
     far = [abs(a - c[0]) for a, c in zip(s["all"], curve)], [abs(m - c[1]) for m, c in zip(s["main"], curve)]
