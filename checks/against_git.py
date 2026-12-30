@@ -139,14 +139,15 @@ def commits(r, *what):
     return {(int(a), t) for a, e, t in rows if e in own and FAR <= int(a) <= now}
 
 
-everywhere, titles, main, late = set(), set(), {}, []
+everywhere, first, main, late = set(), {}, {}, []  # first: the repository that gave a title first
 is_copy = lambda r: any(f"/{name}/" in r for name in copies)
 with concurrent.futures.ThreadPoolExecutor(4) as four:  # each only waits for git
     list(four.map(lambda r: commits(r, "--all"), repos))
-for r in sorted(repos, key=is_copy):
+for r in sorted(repos, key=lambda r: (is_copy(r), r)):
     got = commits(r, "--all")
-    everywhere |= {c for c in got if c[1] not in titles or c in everywhere} if is_copy(r) else got
-    titles |= {t for _, t in got} if not is_copy(r) else set()
+    everywhere |= {c for c in got if first.get(c[1], r) == r} if is_copy(r) else got
+    for _, t in got:
+        first.setdefault(t, r)
 
 # The projects at GitHub: of all folders with the same one, that which lies highest.
 taken = set()

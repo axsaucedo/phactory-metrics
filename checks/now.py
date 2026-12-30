@@ -143,10 +143,10 @@ check("a copy counts once, a stranger and a trial not at all", (d["last"], d["pr
 os.remove(BOX + "/data/repositories.json")
 repository("carried/late", [(NOW - 20, "feat: a thing 0 " + str(NOW)), (NOW - 10, "feat: made only there")])
 check("what is carried over later counts once, by its title", count()["last"], 6)
-repository("aside/before", [*some(3, NOW), *some(2, NOW, "fix: a thing"), (NOW - 15, "feat: a thing 0 " + str(NOW))])
+repository("aside/before", [*some(3, NOW), *some(2, NOW, "fix: a thing"), (NOW - 15, "feat: a thing 0 " + str(NOW)), (NOW - 5, "feat: made only there")])
 os.remove(BOX + "/data/repositories.json")
 d = count()
-check("copies names several folders, and the project gives its own name to what lies in each of them", (d["last"], dict((p[0], p[1]) for p in d["projects"])), (6, {"one": 5, "late": 1}))
+check("copies names several folders, and the project gives its own name to what lies in each of them", (d["last"], dict((p[0], p[1]) for p in d["projects"])), (6, {"one": 5, "before": 1}))
 shutil.rmtree(BOX + "/work/carried/late"), shutil.rmtree(BOX + "/work/aside")
 with open(BOX + "/data/me", "w") as f:
     f.write(OTHER + "\n")
