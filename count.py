@@ -571,7 +571,7 @@ def day_of(d, end, s, made, work, rows, project, landings, kept=None):
            "active": len(active) if seen else None, "hours": {p: round(h, 2) for p, h in hours.most_common()} if seen else None,
            "to_main": kept["to_main"] if landings is None else sorted(way for at, made_, way in landings if d <= made_ and at < end), "ways_at": kept["ways_at"] if landings is None else end, "asked": sorted(answers(rows, d, end))}
     # A day that is counted anew, for a new form of its file, keeps what ph's log and git no longer say.
-    return new | {k: old[k] for k in ("sessions", "active", "hours", "to_main", "asked") if old.get(k) and not new[k]}
+    return new | {k: old[k] for k in ("sessions", "active", "hours", "to_main") if old.get(k) and not new[k]} | {"asked": max(new["asked"], old.get("asked") or [], key=len)}
 
 
 def kept_day(d):
