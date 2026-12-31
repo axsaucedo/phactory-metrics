@@ -126,6 +126,8 @@ put("alone/data/cost.json", kept | {"form": 0})
 check("a new form of the file keeps the finished days", (lambda d: (d[key(3)], sum(d.values())))(alone(again=True)["days"]), (20.0, 20.0))
 put("alone/data/cost.json", '{"form": 1, "da')
 check("a broken file is left as it is, and that is told", ("cannot be read" in alone(again=True), open(BOX + "/alone/data/cost.json").read(), "cannot be read" in json.load(open(BOX + "/alone/data/cost.failed"))), (True, '{"form": 1, "da', True))
+os.remove(BOX + "/alone/data/cost.json"), alone(again=True)
+check("and no longer after a count that went well", os.path.exists(BOX + "/alone/data/cost.failed"), False)
 alone(a=answer("a", at(0), out=M))
 with open(BOX + "/alone/data/cost.lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
