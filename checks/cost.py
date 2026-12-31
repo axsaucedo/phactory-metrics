@@ -134,10 +134,10 @@ with open(BOX + "/alone/data/cost.lock", "w") as lock:
     check("two do not count at once", usd(alone(again=True, b=answer("b", at(0), out=M))), 20.0)
 check("and the next one does", usd(alone(again=True)), 40.0)
 
-# The report: 40 commits yesterday, 100 today, 50 on the day with the unknown model, 5 four days ago.
+# The report: 50 commits yesterday, 100 today, 50 on the day with the unknown model, 49 four days ago.
 subprocess.run(["git", "init", "-q", "-b", "main", BOX + "/work/one"], check=True)
 say = "".join(f"commit refs/heads/main\nauthor Me <me@example.test> {t} +0000\ncommitter Me <me@example.test> {t} +0000\ndata {len(s)}\n{s}\n"
-              for i, n in ((4, 5), (3, 60), (2, 50), (1, 40), (0, 100)) for k in range(n) for t, s in [(at(i) + k, f"feat: {i} {k}")])
+              for i, n in ((4, 49), (3, 60), (2, 50), (1, 50), (0, 100)) for k in range(n) for t, s in [(at(i) + k, f"feat: {i} {k}")])
 subprocess.run(["git", "-C", BOX + "/work/one", "fast-import", "--quiet"], input=say, text=True, check=True)
 
 def until_counted():
@@ -152,7 +152,7 @@ def report(kind, now=NOW, head=False):
     return json.loads(r.stdout)["note" if head else "charts"] if r.returncode == 0 else sys.exit(r.stderr)
 
 chart = report("week")[1]
-check("the week divides each day by its commits: none where a price or enough commits are missing", chart["values"], [None, None, None, .62, None, .5, .6])
+check("the week divides each day by its commits: none where a price or enough commits are missing", chart["values"], [None, None, None, .62, None, .4, .6])
 check("a model without a price is said", chart["note"], "no price for claude-next-9")
 os.remove(BOX + "/claude/one/f.jsonl"), os.remove(BOX + "/data/cost.json")
 counted()
