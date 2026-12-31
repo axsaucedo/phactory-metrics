@@ -90,11 +90,10 @@ def add(kept, now):
             sums[day(at)] = sums.get(day(at), 0) + usd
     end = lambda d: count.midnight(int(d) + count.DAY + count.HOUR)
     # A day is finished an hour after its end, and one with a model without a price stays open until it has one.
-    over = {d for d in sums if now > end(d) + count.HOUR and d not in unknown and not unread}
-    days = kept["days"] | {d: round(sums[d], 2) for d in over}
+    days = {d: round(v, 2) for d, v in sums.items() if now > end(d) + count.HOUR and d not in unknown and not unread} | kept["days"]
     # An answer over midnight has lines on both days, and a copy of it may come later. So its id is kept until the next day is finished too.
-    done = lambda d: d in days and (str(end(d)) in days or str(end(d)) not in sums and now > end(end(d)) + count.HOUR)
-    return {"form": FORM, "until": now, "files": files, "days": days, "today": {d: round(v, 2) for d, v in sums.items() if d not in over},
+    done = lambda d: d in days and str(end(d)) in days or int(d) < first
+    return {"form": FORM, "until": now, "files": files, "days": days, "today": {d: round(v, 2) for d, v in sums.items() if d not in days},
             "unknown": {d: sorted(v) for d, v in unknown.items()}, "unread": len(unread), "open": {i: a for i, a in kept["open"].items() if not done(day(a[0]))}}
 
 

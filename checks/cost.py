@@ -67,7 +67,7 @@ os.remove(BOX + "/claude/one/a.jsonl")
 put("claude/one/e.jsonl", answer("e", at(3), out=M))
 got = counted()
 check("a finished day stays when its record is deleted, and a copy of it adds nothing", got["days"][key(3)], 37.2)
-check("the answers of a finished day are not kept", sorted(got["open"]), ["j", "k", "l", "m"])
+check("the answers of a day are not kept once the next one is finished too", [i for i in "fghi" if i in got["open"]], [])
 put("claude/one/f.jsonl", answer("n", at(40), out=M) + answer("o", at(2), "claude-next-9", out=M) + answer("p", at(2), out=M) + answer("q", at(1), "<synthetic>", out=M) + answer("r", at(1), out=M))
 got = counted()
 check("a day before the last 30 is not counted", key(40) in got["days"] | got["today"], False)
@@ -102,7 +102,7 @@ check("of several lines the largest counts, also when it is not the last", usd(a
 late, early = answer("a", midnight(0) - 5, out=M), answer("a", midnight(0) + 5, out=M)
 check("a day is open for an hour after its end, since its last answers may still be written", [key(1) in alone(midnight(0) + s, a=late)["days"] for s in (3500, 3700)], [False, True])
 alone(midnight(0) + 7200, a=late + early)
-check("an answer over midnight counts once, also when a copy comes after its day is finished", (usd(alone(midnight(0) + 7300, again=True, b=late + early)), usd(alone(midnight(-1) + 7300, again=True, c=late + early))), (20.0, 20.0))
+check("an answer over midnight counts once, also when a copy comes after its day is finished", (usd(alone(midnight(0) + 7300, again=True, b=late + early)), usd(alone(midnight(-1) + 7300, again=True, c=late + early)), usd(alone(midnight(-2) + 7300, again=True, d=late + early))), (20.0, 20.0, 20.0))
 
 alone(a=answer("a", at(0), out=M))
 put("alone/claude/deep/a.jsonl", answer("b", at(0), out=M) + answer("c", at(0), out=M))  # b stands where a was read already
@@ -123,7 +123,7 @@ for name, place in (("record", "claude/deep/b.jsonl"), ("folder", "claude/deep")
 alone(a=answer("a", at(3), out=M)), os.remove(BOX + "/alone/claude/deep/a.jsonl")
 kept = json.load(open(BOX + "/alone/data/cost.json"))
 put("alone/data/cost.json", kept | {"form": 0})
-check("a new form of the file keeps the finished days", alone(again=True)["days"], {key(3): 20.0})
+check("a new form of the file keeps the finished days", (lambda d: (d[key(3)], sum(d.values())))(alone(again=True)["days"]), (20.0, 20.0))
 put("alone/data/cost.json", '{"form": 1, "da')
 check("a broken file is left as it is, and that is told", ("cannot be read" in alone(again=True), open(BOX + "/alone/data/cost.json").read(), "cannot be read" in json.load(open(BOX + "/alone/data/cost.failed"))), (True, '{"form": 1, "da', True))
 alone(a=answer("a", at(0), out=M))
@@ -145,9 +145,9 @@ def until_counted():
         time.sleep(0.05)
 
 
-def report(kind, now=NOW):
+def report(kind, now=NOW, head=False):
     r = subprocess.run([sys.executable, ROOT + "/report.py", kind, "0", "--page"], capture_output=True, text=True, env=env | {"METRICS_NOW": str(now)})
-    return json.loads(r.stdout)["charts"] if r.returncode == 0 else sys.exit(r.stderr)
+    return json.loads(r.stdout)["note" if head else "charts"] if r.returncode == 0 else sys.exit(r.stderr)
 
 chart = report("week")[1]
 check("the week divides each day by its commits: none where a price or enough commits are missing", chart["values"], [None, None, None, .62, None, .5, .6])
@@ -162,7 +162,7 @@ put("data/cost.json", save | {"unread": 1})
 chart = report("week")[1]
 check("a record that is not read leaves the open days without a value, and says so", (chart["values"][-1], chart["values"][3], chart["note"]), (None, .33, "1 records not read"))
 put("data/cost.json", save), put("data/cost.failed", '"OSError: no room"')
-check("a count that failed says why", report("week")[1]["note"], "counting failed: OSError: no room")
+check("a count that failed says so, and the reason stands at the head where it has room", (report("week")[1]["note"], report("week", head=True)), ("counting failed", "OSError: no room"))
 os.remove(BOX + "/data/cost.failed"), os.remove(BOX + "/data/cost.json")
 chart = report("week")[1]
 check("the first time it says that it counts, and waits for nothing", (set(chart["values"]), chart["note"]), ({None}, "counting, takes some minutes"))

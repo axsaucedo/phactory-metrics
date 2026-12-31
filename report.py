@@ -83,7 +83,7 @@ def cost_of(days, now):
         values.append(round(usd / n, 2) if usd and n >= 10 and known else None)
     unknown = sorted({m for v in kept["unknown"].values() for m in v}) if kept else []
     failed = count.read(cost.FAILED)
-    note = "counting failed: " + failed if failed else "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else time.strftime("counted until %-d %b, %H:%M", time.localtime(kept["until"])) if now - kept["until"] > 900 else "Claude's list price, no Copilot"
+    note = "counting failed" if failed else "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else time.strftime("counted until %-d %b, %H:%M", time.localtime(kept["until"])) if now - kept["until"] > 900 else "Claude's list price, no Copilot"
     hold = count.settings().get("cost")
     return {"kind": "bars", "title": "Cost for each commit, USD", "colour": "amber", "unit": "USD", "values": values, "note": note} | ({"target": float(hold), "target_name": f"hold {hold}"} if hold else {})
 
@@ -161,7 +161,7 @@ def page(kind, back, now, wide=False, roomy=True):
     bars = [paid | marks, bars] if paid else [bars]
     # Two columns are filled in this order, and the line can grow where the rows cannot.
     charts = [large, *bars, projects, line, *numbers] if wide else [large, *bars, line, projects, *numbers]
-    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else "", "charts": charts}
+    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else count.read(cost.FAILED) or "" if paid else "", "charts": charts}
 
 
 if __name__ == "__main__":
