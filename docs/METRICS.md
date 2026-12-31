@@ -23,4 +23,4 @@
 
 **A count of commits says how much moves, not whether it is good.** That is why fixes and the way to main stand beside it.
 
-Each finished day is kept in `data/days`, since history is rewritten and a log does not live for ever. What each day cost is kept in `data/cost.json`, since Claude Code deletes its records after 30 days. The prices stand in `cost.py`. A model without a price is named, and its day has no value until it has one. The same for a record that cannot be read, on all days that are not finished. A count that fails says why on the chart.
+Each finished day is kept in `data/days`, since history is rewritten and a log does not live for ever. What each day cost is kept in `data/cost.json`, since Claude Code deletes its records after 30 days. The prices stand in `cost.py`. A model without a price is named, and its day has no value until it has one. The same for a record that cannot be read, on all days that are not finished. A count that fails says so on the chart. The reason stands at the head of the report where there is room for it, and always in `data/cost.failed`.
