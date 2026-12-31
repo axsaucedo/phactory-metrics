@@ -11,7 +11,7 @@ import count
 
 RECORDS = os.environ.get("METRICS_CLAUDE", os.path.expanduser("~/.claude/projects"))
 KEPT, FAILED = count.DATA + "/cost.json", count.DATA + "/cost.failed"
-FORM, DAYS = 1, 30  # Claude Code keeps its records for 30 days, unless it is told otherwise
+FORM, DAYS = 2, 30  # Claude Code keeps its records for 30 days, unless it is told otherwise
 # Dollars for a million tokens at Anthropic's list price: new ones, stored for 5 minutes, stored for an hour, read from the cache, written.
 OPUS, OLD_OPUS, SONNET, OLD_SONNET, HAIKU = (4, 5, 8, .2, 20), (5, 6.25, 10, .5, 25), (2, 2.5, 4, .1, 10), (3, 3.75, 6, .3, 15), (.1, .125, .2, .01, .5)
 PRICES = {"claude-opus-5-6": OPUS, "claude-opus-5-5": OPUS, "claude-sonnet-5-6": SONNET, "claude-sonnet-5-5": SONNET, "claude-sonnet-5": (2, 2.5, 4, .2, 10), "claude-sonnet-4-6": OLD_SONNET, "claude-sonnet-4-5": OLD_SONNET,
