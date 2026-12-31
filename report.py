@@ -78,9 +78,12 @@ def cost_of(days, now):
         usd = whole or (part if at == today or kept and at and kept["until"] >= at + count.DAY else None)
         # So many commits at least, or one dear hour after midnight would stand above all other days.
         n = sum(c[0] <= kept["until"] for c in d["commits"]) if kept else 0
-        values.append(round(usd / n, 2) if usd and n >= 10 and str(at) not in kept["unknown"] else None)
+        # A sum that is too low is no number: a model without a price, or a record that could not be read and may belong to any day that is still open.
+        known = whole or kept and str(at) not in kept["unknown"] and not kept["unread"]
+        values.append(round(usd / n, 2) if usd and n >= 10 and known else None)
     unknown = sorted({m for v in kept["unknown"].values() for m in v}) if kept else []
-    note = "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else "Claude's list price, no Copilot"
+    failed = count.read(cost.FAILED)
+    note = "counting failed: " + failed if failed else "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else time.strftime("counted until %-d %b, %H:%M", time.localtime(kept["until"])) if now - kept["until"] > 900 else "Claude's list price, no Copilot"
     hold = count.settings().get("cost")
     return {"kind": "bars", "title": "Cost for each commit, USD", "colour": "amber", "unit": "USD", "values": values, "note": note} | ({"target": float(hold), "target_name": f"hold {hold}"} if hold else {})
 

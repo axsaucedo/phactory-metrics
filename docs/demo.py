@@ -8,7 +8,7 @@ import json, os, random, shlex, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX, NOW, DAYS = ROOT + "/tmp/demo", int(time.mktime((2026, 3, 11, 14, 40, 0, 0, 0, -1))), 38
-if os.path.exists(BOX + "/env"):
+if os.path.exists(BOX + "/env") and "METRICS_CLAUDE" in open(BOX + "/env").read():  # one of an earlier version has no records of its own
     sys.exit()
 dice = random.Random(7)
 midnight = lambda i: int(time.mktime((2026, 3, 11 - i, 0, 0, 0, 0, 0, -1)))
