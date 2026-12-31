@@ -22,7 +22,7 @@ def check(what, got, want):
 shutil.rmtree(BOX, ignore_errors=True)
 for d in ("work", "ph", "data"):
     os.makedirs(f"{BOX}/{d}")
-env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
+env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
        "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
 
 
