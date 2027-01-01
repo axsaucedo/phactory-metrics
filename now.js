@@ -110,13 +110,13 @@ function rowsOf(g, x, y, w) {
   g.rows.forEach(([name, v, more, c, fill], i) => { const yy = y + i * f * 1.6, o = { align: "right", fontSize: s }; say(name, x, yy, { fontSize: s }); if (more) say(more, x + w, yy, { ...o, fill: c }); say(v, x + w - (more ? textWidth(more, s, 400) + 8 : 0), yy, { ...o, fill: fill ?? INK, fontWeight: 700 }); });
 }
 // A gauge with its word and its rows below it, or beside it where the card is wide and low. In a narrow and low one the rows are only behind the pointer.
-function gauge(g, x, y, w, h) {
+function gauge(g, x, y, w, h, below) {
   card(x, y, w, h, fade(g.c, 0.08), fade(g.c, 0.4)); spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, g.label, g.lines);
-  if (h < 300 && w > 440) {
+  if (w > 440 ? h < 300 : below && h < 200) {
     const r = Math.min((w * 0.42 - 70) / 2, h - 72), left = x + 2 * r + 100, room = x + w - 18 - left; dial(g, x + 30 + r, y + h - (h - r - 30) / 2 + 4, r, 16);
     titled(g, left, y + 12, room); say(g.word, left, y + 12 + f * 1.5, { fontSize: fits(g.word, f * 1.3, 700, room), fontWeight: 700, fill: g.c }); return rowsOf(g, left, y + h - f * 3.2 - 12, room);
   }
-  const bare = h < 260 && !g.why, below = f * (bare ? 1.9 : 5.5) + 8, r = Math.min((w - 96) / 2, h - f * 2 - 44 - below), cy = y + f * 2 + 40 + r; titled(g, x + 18, y + 12, w - 36); dial(g, x + w / 2, cy, r, w > 400 ? 22 : 16);
+  const bare = h < 260 && !g.why, under = f * (bare ? 1.9 : 5.5) + 8, r = Math.min((w - 96) / 2, h - f * 2 - 44 - under), cy = y + f * 2 + 40 + r; titled(g, x + 18, y + 12, w - 36); dial(g, x + w / 2, cy, r, w > 400 ? 22 : 16);
   say(g.word, x + w / 2, cy + 6, { align: "center", fontSize: fits(g.word, f * 1.25, 700, w - 36), fontWeight: 700, fill: g.c }); if (!bare) rowsOf(g, x + 18, y + h - f * 3.2 - 8, w - 36);
 }
 // One line: the cause, and nobody who waits. The rest is behind the pointer and Enter.
@@ -289,7 +289,7 @@ function layout(w, end) {
   const gauges = Math.min(most, room - (top && top + 14)), count = beside ? 3 : Math.max(1, Math.min(3, Math.floor((gauges + 14) / 186))), gh = beside ? gauges : 172;
   if (top == 130) { card(x, y, w, top); points(x, y, top, placed(x, y, () => drawPace([w, top], 0, []))); } else if (top) charts(x, y, w, top);
   if (top) y += top + 14;
-  all.slice(0, count).forEach((g, i) => beside ? gauge(g, x + i * (third + 14), y, third, gh) : gauge(g, x, y + i * (gh + 14), w, gh)); y += (beside ? gh : count * 186 - 14) + 14;
+  all.slice(0, count).forEach((g, i) => beside ? gauge(g, x + i * (third + 14), y, third, gh) : gauge(g, x, y + i * (gh + 14), w, gh, true)); y += (beside ? gh : count * 186 - 14) + 14;
   if (y + line <= end) cause(x, y, w, line); y += line + 14; if (!known) return;
   const th = f * 6 + 26 + (d.scheduled ? LINE() + 14 : 0), n = Math.max(1, d.waits?.length ?? 1), list = (n, least, most) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, Math.min(n, most))) });
   if (!two) return y + 100 < end && column([d.waits?.length && { rank: 1, ...list(n, 2, 4), draw: waits }, { rank: 2, least: th, draw: tiles }, d.not_on_main && { rank: 3, ...list(d.not_on_main.length, 2, 4), draw: notMain }, { rank: 4, ...list(d.projects.length, 3, 99), fills: true, draw: projects }], x, w, y, end);
