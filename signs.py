@@ -78,16 +78,18 @@ def held():
 
 
 def memory():
-    """What the guard of phtop says in its last minute, if it holds runs back and some wait."""
+    """What the guard of phtop says in its last minute: None if it holds nothing, and no words if it holds and nobody waits right now."""
     said = read((MADE_UP + "/guard.json") if MADE_UP else count.PH + "/plugins-data/phtop/now.json")
     if not said:
         return None  # no guard here
     last = json.loads(said)
     if now - last["t"] > 5 * MIN:
         raise OSError("the guard of phtop is silent")
-    n = held() if last["guard"]["holds"] else 0
-    if not n:
+    if not last["guard"]["holds"]:
         return None
+    n = held()
+    if not n:
+        return ""
     use = {BROWSERS[k[4:].lower()]: r["mb"] / 1024 for k, r in last["rows"].items() if k.startswith("app:") and k[4:].lower() in BROWSERS}
     most = max(use, key=use.get, default=None)
     return f"macOS is short of memory, so {n} {'run waits' if n == 1 else 'runs wait'}." + (f" {most} uses {use[most]:.0f} GB{CLOSE}" if most and use[most] >= 1 else "")
@@ -130,8 +132,11 @@ def look(seen, rests):
     mac = part("runs", heavy)
     runs, go, free = (mac["waits"], mac["runs"], mac["idle"]) if mac else ([], [], None)
 
-    if short := part("memory", memory):
+    short = part("memory", memory)
+    if short:
         signs["memory"] = short
+    elif short == "":  # the line can be empty for a moment, and that ends no hold
+        looked.discard("memory")
 
     command = str(count.settings().get("credits", "")) or MADE_UP
 
@@ -157,7 +162,7 @@ def look(seen, rests):
                     signs[key] = (waited, f"{p['pane']} ({'a permission' if p.get('kind') == 'permission' else 'a question'}, {long(waited)})")
 
     def room():
-        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical" and not short) >= 5 * MIN:
+        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical" and short is None) >= 5 * MIN:
             signs["mac"] = f"{'A run waits' if len(runs) == 1 else 'Runs wait'} though the Mac has room."
 
     def full():
@@ -205,28 +210,35 @@ def text(signs, keys):
 
 
 def notify(words, sound, title="Work is held up"):
-    r = subprocess.run(["terminal-notifier", "-title", ("Trial: " if MADE_UP else "") + title, "-subtitle", "phactory-metrics", "-message", words, "-group", "phactory-metrics"]
-                       + ["-sound", "Glass"] * sound, capture_output=True, text=True, timeout=20)
-    log(f"notification{'' if r.returncode == 0 else ' failed, ' + r.stderr.strip()[:200]}: {words}")
-    return r.returncode == 0
+    try:
+        r = subprocess.run(["terminal-notifier", "-title", ("Trial: " if MADE_UP else "") + title, "-subtitle", "phactory-metrics", "-message", words, "-group", "phactory-metrics"]
+                           + ["-sound", "Glass"] * sound, capture_output=True, text=True, timeout=min(20, LONGEST))
+        came, why = r.returncode == 0, r.stderr.strip()[:200]
+    except subprocess.TimeoutExpired:  # it may have been shown, and too often is worse
+        came, why = True, "no answer"
+    log(f"notification{' (' + why + ')' if why else ''}: {words}")
+    return came
 
 
 def alert(signs, looked, was):
-    """Tells the host user of a hold-up, and keeps since when it lasts, by which signs, when they heard of it last and whether they heard of this one."""
+    """Tells the host user of a hold-up. was and the answer: its signs, since when it lasts and was last seen, what of it was told, and when."""
     by = [k for k in signs if k.split()[0] in HOLD_UPS]
+    unknown = [k for k in was.get("by", []) if k not in by and k.split()[0] not in looked]
+    at, told, sure = was.get("at", 0), was.get("told", []), now - was.get("last", 0) <= 20 * MIN  # after a gap nobody knows how long it took
     if not by:
-        if was.get("by") and all(k.split()[0] in looked for k in was["by"]):
-            if was["told"]:
-                notify(f"Nothing holds the runs up any more. It took {long(now - was['since'])}.", False, "Work goes on")
-            return {"at": was["at"]}
-        return was
-    is_new = not was.get("by")
-    since, heard, at = now if is_new else was["since"], not is_new and was["told"], was.get("at", 0)
+        if unknown or not was.get("by"):
+            return was
+        if told:
+            notify("Nothing holds the runs up any more." + (f" It took {long(now - was['since'])}." if sure else ""), False, "Work goes on")
+        return {"at": at}
+    since = was["since"] if was.get("by") and sure else now
+    kinds = sorted({"memory" if k == "memory" else "runs" for k in by})
     words = " ".join(signs[k] for k in by[:2])
-    if now - at >= 10 * MIN - 15 and (not heard or CLOSE in words):  # a timer isn't on the second
-        if notify(words + (f" For {long(now - since)} now." if heard else ""), CLOSE in words):
-            heard, at = True, now
-    return {"since": since, "by": by, "told": heard, "at": at}
+    due = not told or CLOSE in words or "memory" in kinds and "memory" not in told
+    if due and now - at >= 10 * MIN - 15:  # a timer isn't on the second
+        if notify(words + (f" For {long(now - since)} now." if told and now > since else ""), CLOSE in words):
+            told, at = sorted({*told, *kinds}), now
+    return {"since": since, "last": now, "by": by + unknown, "told": told, "at": at}
 
 
 def log(what):
@@ -257,6 +269,11 @@ def main(words):
         over = over or k not in signs and k.split()[0] in looked
         if not over or now - t < HOUR:
             told[k] = [t, over]
+    try:
+        alerted = alert(signs, looked, kept.get("alert", {}))
+    except OSError as e:
+        alerted = kept.get("alert", {})
+        silent.append(f"notification: {type(e).__name__}")
     new = [k for k in signs if k not in told and k != "numbers"]
     if new:
         say = text(signs, new)
@@ -265,14 +282,11 @@ def main(words):
             arrived, answer = r.returncode == 0, (r.stdout or r.stderr).strip()
         except subprocess.TimeoutExpired:  # it may have arrived, and twice is worse
             arrived, answer = True, "no answer from ph tell"
+        except OSError as e:
+            arrived, answer = False, f"ph tell: {type(e).__name__}"
         if arrived:  # else it is told at the next look
             told |= {k: [now, False] for k in new}
         log(f"{answer}: {say}")
-    try:
-        alerted = alert(signs, looked, kept.get("alert", {}))
-    except (OSError, subprocess.TimeoutExpired) as e:
-        alerted = kept.get("alert", {})
-        silent.append(f"notification: {type(e).__name__}")
     if silent and silent != kept.get("silent"):
         log("left out: " + "; ".join(silent))
     with open(BOX + "/signs.json.new", "w") as f:

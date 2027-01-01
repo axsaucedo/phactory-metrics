@@ -20,7 +20,7 @@ FINE = {"held": "0", "ls": [session("phantom", phantom=True), session("harbour")
 WAIT = FINE["heavy"]["waits"]
 
 
-def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, noter=0, bare=False, **more):
+def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, noter=0, hangs=0, bare="", **more):
     """Plays looks, as (seconds after NOW, what differs from FINE), and gives what each told the phantom, or with notes the host user."""
     os.makedirs(ROOT + "/tmp", exist_ok=True)
     box, out = tempfile.mkdtemp(dir=ROOT + "/tmp"), []
@@ -29,10 +29,10 @@ def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, not
         with open(box + "/bin/ph", "w") as f:
             f.write(f'#!/bin/sh\nprintf "%s\\n" "$3" > "{box}/heard"\nsleep {slow}\nexit {stop}\n')
         with open(box + "/bin/terminal-notifier", "w") as f:
-            f.write(f'#!/bin/sh\nprintf "%s. %s%s" "$2" "$6" "${{9:+ }}${{10}}" > "{box}/noted"\nexit {noter}\n')
+            f.write(f'#!/bin/sh\nprintf "%s. %s%s" "$2" "$6" "${{9:+ }}${{10}}" > "{box}/noted"\nsleep {hangs}\nexit {noter}\n')
         os.chmod(box + "/bin/ph", 0o755), os.chmod(box + "/bin/terminal-notifier", 0o755)
         if bare:
-            os.remove(box + "/bin/terminal-notifier")
+            os.remove(f"{box}/bin/{bare}")
         if seen is not None:
             with open(box + "/signs.json", "w") as f:
                 json.dump({"at": NOW - 5 * MIN, "seen": seen}, f)
@@ -45,7 +45,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, not
             for name in ("heard", "noted"):
                 if os.path.exists(f"{box}/{name}"):
                     os.remove(f"{box}/{name}")
-            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + ("/usr/bin:/bin" if bare else os.environ["PATH"])})
+            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow or hangs else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + ("/usr/bin:/bin" if bare else os.environ["PATH"])})
             subprocess.run([sys.executable, ROOT + "/signs.py", *(["rests", str(rests)] if rests and not after else [])], env=env, check=True, stdout=subprocess.DEVNULL)
             if notes:
                 out.append(open(box + "/noted").read().removeprefix("Trial: ") if os.path.exists(box + "/noted") else "")
@@ -134,7 +134,17 @@ check("a guard that holds nothing is none", noted([at(0, guard(False, firefox=8)
 check("a guard that fell silent neither begins nor ends one", [bool(t) for t in noted([at(0, FULL), at(5, guard(False, ago=600)), at(10, FULL)])], [True, False, True])
 check("one that the Mac didn't take is tried again at the next look", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], noter=1)], [True, True])
 check("the phantom hears of it once", [bool(t) for t in told([at(m, FULL) for m in (0, 5, 10)], {})], [True, False, False])
-check("without terminal-notifier the phantom still hears", told([at(0, FULL)], {}, bare=True)[0][:24], "macOS is short of memory")
+check("without terminal-notifier the phantom still hears", told([at(0, FULL)], {}, bare="terminal-notifier")[0][:24], "macOS is short of memory")
+
+EMPTY = guard(held=0, firefox=8.2)
+check("an empty line for a moment ends no hold", [t[:16] for t in noted([at(0, FULL), at(5, EMPTY), at(10, FULL), at(15, EMPTY), at(20)])], ["Work is held up.", "", "Work is held up.", "", "Work goes on. No"])
+check("  and the phantom isn't told again", [bool(t) for t in told([at(0, FULL), at(5, EMPTY)] + [at(m, FULL if m % 10 else EMPTY) for m in range(10, 95, 5)], {})], [True] + [False] * 18)
+check("runs that wait too long end no hold of the memory", [t[:16] for t in noted([at(0, FULL), at(5, EMPTY, ONE["the line"][0]), at(10, EMPTY), at(15)])], ["Work is held up.", "", "", "Work goes on. No"])
+check("after a gap nobody says how long it took", noted([at(0, FULL), at(540)])[1], "Work goes on. Nothing holds the runs up any more.")
+check("  nor for how long it has lasted", noted([at(0, FULL), at(540, FULL)])[1], "Work is held up. " + short + close + " Glass")
+check("memory that joins runs that wait is noted too", [bool(t) for t in noted([at(0, ONE["the line"][0])] + [at(m, ONE["the line"][0], guard()) for m in (10, 20)])], [True, True, False])
+check("a terminal-notifier that hangs is not asked again at once", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], hangs=2)], [True, False])
+check("without a ph the Mac still hears", noted([at(0, FULL)], bare="ph")[0][:16], "Work is held up.")
 
 # What a reader found.
 check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=2), [0])
