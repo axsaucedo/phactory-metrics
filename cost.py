@@ -130,7 +130,7 @@ def uses(path, start):
 
 def add_credits(kept, now):
     """Reads what is new in Copilot's records. What a deleted one had used stays."""
-    first, files = min(count.month_start(now), count.midnight(now)), {}
+    first, files, unread = min(count.month_start(now), count.midnight(now)), {}, 0
     for name in os.listdir(count.COPILOT):
         path, old = f"{count.COPILOT}/{name}/events.jsonl", kept.get(name, {"at": 0, "used": {}})
         try:
@@ -145,12 +145,15 @@ def add_credits(kept, now):
             used, at = uses(path, old["at"])
         except (FileNotFoundError, NotADirectoryError):
             continue
+        except OSError:  # the next time, from where it was
+            unread += 1
+            continue
         for q, (n, without) in old["used"].items():
             a, b = used.get(q, (0, 0))
             used[q] = [a + n, b + without]
         files[name] = {"at": at, "used": {q: [round(n, 4), b] for q, (n, b) in used.items()}}
     new = {name: f | {"used": {q: u for q, u in f["used"].items() if int(q) >= first}} for name, f in (kept | files).items()}
-    return {"until": now, "files": {name: f for name, f in new.items() if name in files or f["used"]}}
+    return {"until": now, "files": {name: f for name, f in new.items() if name in files or f["used"]}, "unread": unread}
 
 
 def main():

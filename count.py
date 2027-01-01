@@ -605,8 +605,8 @@ def credits(now, made, s):
         return {"until": until, "why": "counting failed: " + failed if failed else "not counted yet"}
     sums = lambda since: [sum(u[i] for f in kept["files"].values() for t, u in f["used"].items() if int(t) >= since) for i in (0, 1)]
     (month, without), (day, _), n = sums(start), sums(today), sum(today <= c[0] <= until for c in made)
-    return {"until": until, "name": time.strftime("%B", time.gmtime(now)), "month": round(month), "day": round(day), "commits": n, "each": round(day / n) if n else None, "without": without,
-            "of": s["copilot"] if isinstance(s.get("copilot"), int) else None}
+    return {"until": until, "name": time.strftime("%B", time.gmtime(now)), "month": round(month), "day": round(day), "commits": n, "each": round(day / n, 1 if day < 10 * n else None) if n else None, "without": without, "unread": kept["unread"],
+            **({"of": s["copilot"]} if isinstance(s.get("copilot"), int) else {"wrong": f"copilot = {s['copilot']} is no number"} if s.get("copilot") else {})}
 
 
 def spent(work, a, b):
@@ -657,6 +657,7 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         return out | {"cause": "Unknown", "cause_lines": [silent]}
 
     out["sessions"], needed = round(spent(work, now - HOUR, now), 1), target / s["usual"]
+    near = int(needed + 0.5) or needed  # the whole number that the gauge says
     out["needed"] = round(full / s["usual"], 1)
     out["average"] = round(spent(work, today, now), 1) if now > today else 0
     quarters = [*range(today, now + 1, 900), now]
@@ -674,14 +675,14 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         out |= {"cause": "Nobody works", "cause_lines": [f"since {clock(ended)}" if ended and ended > now - DAY else "for more than a day"]}
     elif last >= target:
         out |= {"cause": "Nothing", "cause_lines": [at_work]}
-    elif out["sessions"] < (int(needed + 0.5) or needed):  # by the whole number that the gauge and the text say
-        out |= {"cause": "Too few agents in the last 60 min", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
+    elif out["sessions"] < near:
+        out |= {"cause": "Too few agents in the last 60 min", "cause_lines": [f"{out['sessions']} in this hour, about {near:.0f} needed"]}
     else:
         load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if ls else ""
         wrong = sum(now - HOUR < e <= now for e in errors)
         out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
     # The same in one line
-    out["short"] = {"Nobody works": out["cause_lines"][0], "Too few agents in the last 60 min": f"{out['sessions']} on average, about {needed:.0f} needed", "Each session is slow": f"{out['each']} an hour, usually {s['usual']}",
+    out["short"] = {"Nobody works": out["cause_lines"][0], "Too few agents in the last 60 min": f"{out['sessions']} on average, about {near:.0f} needed", "Each session is slow": f"{out['each']} an hour, usually {s['usual']}",
                     "Nothing": f"rest until {rest[1]:02}:00" if resting else f"{out['sessions']} agents on average in the last 60 min"}[out["cause"]]
     if out["cause"] != "Nothing":
         if ls:

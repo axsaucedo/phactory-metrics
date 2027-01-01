@@ -5,6 +5,8 @@
 """
 import calendar, fcntl, json, os, shutil, subprocess, sys, time
 
+os.environ["TZ"] = "America/Los_Angeles"  # where neither a day nor a month begins with GitHub's
+time.tzset()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX, DAY = ROOT + "/tmp/cost", 86400
 NOW = int(time.mktime((2026, 3, 11, 14, 40, 0, 0, 0, -1)))
@@ -168,25 +170,35 @@ count.COPILOT = BOX + "/copilot"
 first = calendar.timegm((2026, 3, 1, 0, 0, 0))
 check("without Copilot there is nothing of it", count.credits(NOW, made, {}), None)
 got = copilot(a=used(first - 1, 1000) + used(first, 100) + used(at(0), 30.5) + used(at(0), 9.5, "session.compaction_complete"), b=used(at(0, 1), 40))
-check("the month begins with GitHub's, and today's credits go by the commits of today. Summaries count too", got, {"until": at(0, 13), "name": "March", "month": 180, "day": 80, "commits": 4, "each": 20, "without": 0, "of": None})
+check("the month begins with GitHub's, and today's credits go by the commits of today. Summaries count too", got, {"until": at(0, 13), "name": "March", "month": 180, "day": 80, "commits": 4, "each": 20, "without": 0, "unread": 0})
 check("nothing of what Copilot said is kept", "secret" in open(BOX + "/alone/data/copilot.json").read(), False)
 check("a second count adds nothing", copilot()["month"], 180)
-line = used(at(0), 5)
+line = used(at(0, 1), 5)  # in the quarter of an hour of the one before
 put("copilot/b/events.jsonl", line[:40], "a")
 check("half a line of Copilot waits", copilot()["month"], 180)
 put("copilot/b/events.jsonl", line[40:], "a")
 check("  and counts once it is whole", copilot()["month"], 185)
 check("a record that was written anew counts anew", copilot(b=used(at(0), 1))["month"], 141)
-shutil.rmtree(BOX + "/copilot/a")
+os.chmod(BOX + "/copilot/a/events.jsonl", 0), os.utime(BOX + "/copilot/a/events.jsonl", (NOW, NOW)), put("copilot/a/more", "")
+with open(BOX + "/alone/data/copilot.json") as f:
+    before = json.load(f)
+put("alone/data/copilot.json", {**before, "files": {k: v | {"at": v["at"] - 1} if k == "a" else v for k, v in before["files"].items()}})
+check("a record that can't be read keeps what was counted, is named and stops no other", [copilot(b=used(at(0), 1) * 2)[k] for k in ("month", "unread")], [142, 1])
+copilot(b=used(at(0), 1)), shutil.rmtree(BOX + "/copilot/a")
 check("what a deleted session had used stays", copilot()["month"], 141)
 check("a model that somebody else is paid for isn't in it, and an answer without a number is named", [copilot(c=used(at(0), 70, provider="other") + used(at(0), None))[k] for k in ("month", "without")], [141, 1])
 check("the credits of a month come from the settings", copilot(limit=500)["of"], 500)
+check("  and one that is no number is named", (copilot(limit="7,000").get("of"), copilot(limit="7,000")["wrong"]), (None, "copilot = 7,000 is no number"))
+check("under 10 credits for a commit have a decimal", (copilot(), count.credits(at(0, 13), made * 20, {})["each"])[1], .5)
 check("a new month begins at 0", copilot(calendar.timegm((2026, 4, 2, 12, 0, 0)))["month"], 0)
 check("before the first count of a day there is no number", count.credits(NOW + 40 * DAY, made, {})["why"], "not counted yet")
 put("alone/data/copilot.json", "{half")
 check("a broken file of Copilot is left as it is and named, and Claude is still counted", ("cannot be read" in copilot()["why"], open(BOX + "/alone/data/copilot.json").read(), json.load(open(BOX + "/alone/data/cost.json"))["until"]), (True, "{half", at(0, 13)))
 os.remove(BOX + "/alone/data/copilot.json")
 check("  and is no longer named once it is gone", copilot()["month"], 1)
+put("alone/data/cost.json", "{half")
+check("Copilot is counted also where Claude's count fails", copilot(d=used(at(0), 4))["month"], 5)
+os.remove(BOX + "/alone/data/cost.json")
 shutil.rmtree(BOX + "/copilot")
 
 # The first count takes minutes, and the screen that started it may end before.

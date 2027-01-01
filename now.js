@@ -87,9 +87,9 @@ function agentsGauge() {
 // Copilot's rows below Claude's number, and what the pointer says of it. Nothing where there is no Copilot.
 function copilot() {
   const c = d.credits; if (!c) return null; if (c.why) return { rows: [["Copilot", "Unknown", "", DIM]], lines: ["Copilot: " + c.why] };
-  const month = (c.without ? "at least " : "") + num(c.month);
-  return { rows: [["Copilot", c.each == null ? "-" : num(c.each), "credits a commit", DIM], ["Copilot's month", num(c.month), c.of ? Math.round(100 * c.month / c.of) + "% used" : "credits", DIM]],
-    lines: ["Copilot in " + c.name + ": " + month + (c.of ? " of " + num(c.of) : "") + " credits", "Copilot today: " + num(c.day) + " credits for " + num(c.commits) + " commits", "a credit is a cent", "Copilot counted until " + clock(c.until), ...(c.without ? ["its answers without a number: " + num(c.without)] : [])] };
+  const least = c.without || c.unread ? "at least " : "", each = c.each == null ? "-" : least + num(c.each);
+  return { rows: [["Copilot", each, "credits a commit", DIM], ["Copilot's month", least + num(c.month), c.of ? Math.round(100 * c.month / c.of) + "% used" : "credits", DIM]],
+    lines: ["Copilot in " + c.name + ": " + least + num(c.month) + (c.of ? " of " + num(c.of) : "") + " credits", "Copilot today: " + num(c.day) + " credits for " + num(c.commits) + " commits, " + each + " a commit", "a credit is a cent", "Copilot counted until " + clock(c.until), ...(c.without ? ["its answers without a number: " + num(c.without)] : []), ...(c.unread ? ["its records not read: " + c.unread] : []), ...(c.wrong ? ["in the settings: " + c.wrong] : [])] };
 }
 function costGauge() {
   const c = d.cost, own = copilot(), old = c?.until && present(d) - c.until > 900, g = { title: "Cost per commit", note: old ? "Claude, until " + clock(c.until) : "Claude only", label: "Cost per commit, today" };
