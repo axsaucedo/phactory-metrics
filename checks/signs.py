@@ -45,7 +45,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, not
             for name in ("heard", "noted"):
                 if os.path.exists(f"{box}/{name}"):
                     os.remove(f"{box}/{name}")
-            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow or hangs else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + ("/usr/bin:/bin" if bare else os.environ["PATH"])})
+            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "5" if slow or hangs else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + ("/usr/bin:/bin" if bare else os.environ["PATH"])})
             subprocess.run([sys.executable, ROOT + "/signs.py", *(["rests", str(rests)] if rests and not after else [])], env=env, check=True, stdout=subprocess.DEVNULL)
             if notes:
                 out.append(open(box + "/noted").read().removeprefix("Trial: ") if os.path.exists(box + "/noted") else "")
@@ -70,8 +70,8 @@ asks = lambda *who: {"ls": FINE["ls"] + [session(w, state="blocked", waiting_sin
 old_work = {"work": FINE["work"][:2] + [piece(None, "old", "done", NOW - 5 * HOUR)]}
 GO = [run("harbour", 9 * MIN), run("tide", 9 * MIN)]
 JUDGE = " Judge how much should run side by side and change it with: ph heavy --places N \"WHY\". Aim for the most finished work."
-guard = lambda holds=True, ago=30, held=8, **gb: {"guard": {"t": ago, "guard": {"holds": holds}, "rows": {"app:" + k: {"mb": v * 1024} for k, v in gb.items()}}, "held": str(held)}
-FULL = guard(firefox=8.2, lighthouse=12)
+guard = lambda holds=True, ago=30, held=8, pressure=4, system=5, **gb: {"guard": {"t": ago, "pressure": pressure, "system": system, "guard": {"holds": holds}, "rows": {"app:" + k: {"mb": v * 1024} for k, v in gb.items()}}, "held": str(held)}
+FULL = guard(firefox=8.2, lighthouse=12) | heavy(free=12)
 ONE = {  # each sign: what is made up, since when, and what is told
     "Copilot idle": ({"ls": no_copilot}, {"copilot": NOW - 12 * MIN}, "No Copilot session worked at any look for 12 min, and 1,000 credits are left."),
     "no piece in 3 hours": (old_work, {"finished": NOW - 4 * HOUR}, "No piece was finished with proof in 3 hours, and sessions worked at each look. The last one was 5 h 00 ago."),
@@ -80,7 +80,7 @@ ONE = {  # each sign: what is made up, since when, and what is told
     "the processor full": (heavy(WAIT, GO, 3), {"full": NOW - 6 * MIN}, "The processor was full at each look for 6 min, and 2 runs go.\nRuns: 2 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 3%, memory available 42%." + JUDGE),
     "the line": (heavy([run("tide", i * MIN) for i in range(1, 11)] + [run("p9", 25 * MIN, "make lint")]), {},
                  "11 runs wait in ph heavy. Place 1 of the work waits 25 min for its run.\nRuns: 0 go of at most 6, 11 wait, the oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
-    "memory": (FULL, {}, "macOS is short of memory, so 8 runs wait. Firefox uses 8 GB: close it if you can.\nRuns: 0 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
+    "memory": (FULL, {}, "phtop holds 8 runs back, since macOS says that memory is critically short. 12% of the memory is available. Firefox uses 8 GB: close it if you can.\nRuns: 0 go of at most 6, 0 wait. Load 22, processor idle 20%, memory available 12%." + JUDGE),
 }
 if real:
     for name, (other, seen, _) in ONE.items():
@@ -121,11 +121,11 @@ check("after a gap nothing is taken for having lasted", told([(HOUR, {"ls": no_c
 # The notifications of the Mac.
 noted = lambda steps, **more: told(steps, {}, notes=True, **more)
 at = lambda m, *parts: (m * MIN, {k: v for p in (FREE, guard(False), *parts) for k, v in p.items()})
-short = "macOS is short of memory, so 8 runs wait."
+short = "phtop holds 8 runs back, since macOS says that memory is critically short. 12% of the memory is available."
 close = " Firefox uses 8 GB: close it if you can."
 check("a hold-up is noted at once, again after 10 minutes, and once when it is over", noted([at(m, FULL) for m in (0, 5, 10, 15, 20)] + [at(25), at(30)]),
       ["Work is held up. " + short + close + " Glass", "", "Work is held up. " + short + close + " For 10 min now. Glass", "", "Work is held up. " + short + close + " For 20 min now. Glass", "Work goes on. Nothing holds the runs up any more. It took 25 min.", ""])
-check("where nobody can do anything it is noted once, without a sound, and at its end", noted([at(m, guard(lighthouse=12, firefox=0.4)) for m in (0, 5, 10, 15)] + [at(20)]), ["Work is held up. " + short, "", "", "", "Work goes on. Nothing holds the runs up any more. It took 20 min."])
+check("where nobody can do anything it is noted once, without a sound, and at its end", noted([at(m, guard(lighthouse=12, firefox=0.4), heavy(free=12)) for m in (0, 5, 10, 15)] + [at(20)]), ["Work is held up. " + short, "", "", "", "Work goes on. Nothing holds the runs up any more. It took 20 min."])
 check("a program that is no browser has no name in it", "lighthouse" in noted([at(0, FULL)])[0], False)
 check("one that comes and goes is noted every 10 minutes at most", [bool(t) for t in noted([at(0, FULL), at(3), at(6, FULL), at(9, FULL), at(12, FULL)])], [True, True, False, False, True])
 check("runs that wait too long are noted too, once", [t[:60] for t in noted([at(0, ONE["the line"][0]), at(10, ONE["the line"][0]), at(15)])], ["Work is held up. 11 runs wait in ph heavy. Place 1 of the wo", "", "Work goes on. Nothing holds the runs up any more. It took 15"])
@@ -134,7 +134,15 @@ check("a guard that holds nothing is none", noted([at(0, guard(False, firefox=8)
 check("a guard that fell silent neither begins nor ends one", [bool(t) for t in noted([at(0, FULL), at(5, guard(False, ago=600)), at(10, FULL)])], [True, False, True])
 check("one that the Mac didn't take is tried again at the next look", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], noter=1)], [True, True])
 check("the phantom hears of it once", [bool(t) for t in told([at(m, FULL) for m in (0, 5, 10)], {})], [True, False, False])
-check("without terminal-notifier the phantom still hears", told([at(0, FULL)], {}, bare="terminal-notifier")[0][:24], "macOS is short of memory")
+check("without terminal-notifier the phantom still hears", told([at(0, FULL)], {}, bare="terminal-notifier")[0][:25], "phtop holds 8 runs back, ")
+
+# The guard may hold while much is free. Then to close a browser helps nothing.
+says = lambda free, **more: noted([at(0, guard(firefox=8.2, **more), heavy(free=free))])[0].removeprefix("Work is held up. phtop holds ")
+check("the real one of 1 January, 13:50: no advice with 66% available, and no sound", says(66, held=4, pressure=1, system=None), "4 runs back, since memory was short a moment ago. 66% of the memory is available.")
+check("  nor while macOS says critical", "close" in says(31), False)
+check("  but with 30% there is", says(30).endswith(close + " Glass"), True)
+check("a system program that holds the memory is the reason, and no browser helps against it", says(12, held=1, pressure=1, system=30.4), "1 run back, since a system program uses 30 GB. 12% of the memory is available.")
+check("where nobody knows what is available there is no advice", says(None), "8 runs back, since macOS says that memory is critically short.")
 
 EMPTY = guard(held=0, firefox=8.2)
 check("an empty line for a moment ends no hold", [t[:16] for t in noted([at(0, FULL), at(5, EMPTY), at(10, FULL), at(15, EMPTY), at(20)])], ["Work is held up.", "", "Work is held up.", "", "Work goes on. No"])
@@ -143,11 +151,11 @@ check("runs that wait too long end no hold of the memory", [t[:16] for t in note
 check("after a gap nobody says how long it took", noted([at(0, FULL), at(540)])[1], "Work goes on. Nothing holds the runs up any more.")
 check("  nor for how long it has lasted", noted([at(0, FULL), at(540, FULL)])[1], "Work is held up. " + short + close + " Glass")
 check("memory that joins runs that wait is noted too", [bool(t) for t in noted([at(0, ONE["the line"][0])] + [at(m, ONE["the line"][0], guard()) for m in (10, 20)])], [True, True, False])
-check("a terminal-notifier that hangs is not asked again at once", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], hangs=2)], [True, False])
+check("a terminal-notifier that hangs is not asked again at once", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], hangs=10)], [True, False])
 check("without a ph the Mac still hears", noted([at(0, FULL)], bare="ph")[0][:16], "Work is held up.")
 
 # What a reader found.
-check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=2), [0])
+check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=10), [0])
 check("while the memory is critical runs have to wait", told([(0, heavy(WAIT, idle=90, memory="critical"))], {"mac": NOW - HOUR})[0], "")
 later = lambda at: asks(("kite", NOW + at * MIN, "needs"))
 check("a second question of a session isn't taken for the first", spoke([fresh(0, later(0)), fresh(1, later(9)), fresh(2, later(9)), fresh(3, later(9))]), [3])
