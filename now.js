@@ -308,10 +308,12 @@ function layout(w, end) {
 
 // What was made today and is not on main, by project. The projects without room stand together in the last row.
 function notMain(x, y, w, h) {
-  const fit = rowsIn(h), all = d.not_on_main, cut = all.length > fit, rows = cut ? all.slice(0, fit - 1) : all, rest = all.slice(rows.length), side = Math.min(w * 0.36, f * 10), sum = all.reduce((s, p) => s + p[1], 0), full = w - 36 - side - f * 2.6, most = Math.max(1, ...all.map(p => p[1]));
+  const fit = rowsIn(h), all = d.not_on_main, cut = all.length > fit, rows = cut ? all.slice(0, fit - 1) : all, rest = all.slice(rows.length), side = Math.min(w * 0.36, f * 10), sum = all.reduce((s, p) => s + p[1], 0), room = w - 36 - side - f * 2.6, most = Math.max(1, ...all.map(p => p[1])), label = textWidth("not at GitHub", f, 400) + 20;
+  // All bars get shorter by what the words beside one need. Where under 30% of the room would be left the words go, and the box of the pointer says it.
+  const short = Math.min(room, ...rows.filter(p => !p[2]).map(p => (room - label) * most / p[1])), full = short < room * 0.3 ? room : short;
   card(x, y, w, h); if (!all.length) say("Nothing", x + 18, y + HEAD(), { fill: GREEN }); say("Not on main yet", x + 18, y + 12, bold); out.push(text({ x: x + w - 18, y: y + 12, fontSize: f, align: "right", text: [{ text: num(sum), fill: AMBER, fontWeight: 700 }, { text: " of " + num(d.today) + " today", fill: DIM }] }));
   [...rows, ...(cut ? [[rest.length + " more", rest.reduce((s, p) => s + p[1], 0), true, 1]] : [])].forEach(([p, n, there, more], i) => { const yy = y + HEAD() + i * ROW(), bx = x + 18 + side; say(p, x + 18, yy, { fill: more ? DIM : LILAC, width: side - 12, maxLines: 1 });
-    if (!more) { const b = Math.max(6, full * n / most); bar(bx, yy + (there ? f * 0.35 : f * 0.08), b, f * (there ? 0.62 : 1.2), grade(1, 0, fade(AMBER, 0.45), AMBER)); if (!there) { const beside = b + textWidth("not at GitHub", f, 400) + 20 < full; say("not at GitHub", beside ? bx + b + 12 : bx + b - 10, yy, beside ? {} : { align: "right", fill: "#0d0718", fontWeight: 650 }); } } say(num(n), x + w - 18, yy, { fill: INK, align: "right" });
+    if (!more) { const b = Math.max(6, full * n / most); bar(bx, yy + f * 0.35, b, f * 0.62, grade(1, 0, fade(AMBER, 0.45), AMBER)); if (!there && b + label <= room + 1) say("not at GitHub", bx + b + 12, yy); } say(num(n), x + w - 18, yy, { fill: INK, align: "right" });
     spot(x, yy - f * 0.2, w, ROW(), { x: x + 8, y: yy - f * 0.18, width: w - 16, height: ROW() - 2, round: 8 }, more ? "Further projects" : p, more ? rest.map(q => q[0] + ": " + num(q[1])).slice(0, 12) : ["not on main yet: " + num(n), ...(there ? [] : ["no repository at GitHub, so nothing of it counts as on main"])]); });
 }
 // The line at the bottom: the keys of this view.
