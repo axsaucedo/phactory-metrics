@@ -29,6 +29,7 @@ BESIDE = os.path.dirname(os.path.dirname(subprocess.run(["git", "-C", HERE, "rev
 WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), BESIDE))
 SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it is shown by
 PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
+RECORDS = os.environ.get("METRICS_CLAUDE", os.path.expanduser("~/.claude/projects"))  # where Claude Code keeps what it used, for cost.py
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
@@ -97,7 +98,7 @@ def repositories(now, days=8):
     kept = read(DATA + "/repositories.json") if days == 8 else None
     # One that is gone may have been moved, and then its work stands in a folder that is not listed yet.
     if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR and all(map(os.path.isdir, kept["active"])):
-        return [r for r in kept["active"] if not within(r, "left_out")]
+        return [r for r in kept["active"] if not left_out(r)]
     found = []
     for folder, folders, _ in os.walk(WORK):
         if ".git" in folders:
@@ -110,7 +111,7 @@ def repositories(now, days=8):
     active = [r for r in found if newest[r] is None or int(newest[r] or 0) >= since]
     if days == 8:
         save(DATA + "/repositories.json", {"at": clock(), "work": WORK, "active": active})
-    return [r for r in active if not within(r, "left_out")]
+    return [r for r in active if not left_out(r)]
 
 
 def owner():
@@ -441,8 +442,13 @@ def settings():
 
 
 def within(r, line):
-    """Whether a repository lies in one of the folders that this line of the settings names."""
-    return any(f"/{name}/" in r for name in str(settings().get(line, "")).split())
+    """Whether a repository lies in one of the folders that this line of the settings names, looked at from the folder of all of them."""
+    return any(f"/{name}/" in r.removeprefix(WORK) for name in str(settings().get(line, "")).split())
+
+
+def left_out(r):
+    """Whether a repository is old work that no longer counts, by the name of a folder or by its own."""
+    return within(r + "/", "left_out")
 
 
 def is_copy(r):
@@ -551,19 +557,29 @@ def count_now():
     save(DATA + "/now.json", new)
 
 
+def hold(s):
+    """The dollars that a commit may cost by the settings, or None without such a line or with one that is no number."""
+    try:
+        return float(s["cost"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def paid(now, made, s):
     """What a commit of today cost, from what cost.py counted last. Without a sum that holds it only says why."""
     kept, failed, today = read(DATA + "/cost.json"), read(DATA + "/cost.failed"), str(midnight(now))
-    out = {"until": kept["until"] if kept else 0, "hold": float(s["cost"]) if s.get("cost") else None}
+    if not os.path.isdir(RECORDS):
+        return {"why": "no records of Claude Code here"}
+    out = {"until": kept["until"] if kept else 0, "hold": hold(s), **({"wrong": f"cost = {s['cost']} is no number"} if s.get("cost") and hold(s) is None else {})}
     if failed:
         out["why"] = "counting failed: " + failed
-    elif not kept or kept["until"] < midnight(now):
+    elif not kept or kept["until"] < midnight(now) or "tokens" not in kept:
         out["why"] = "not counted yet"
     elif kept["unknown"].get(today):
         out["why"] = "no price for " + ", ".join(kept["unknown"][today])
     elif kept["unread"]:
         out["why"] = f"{kept['unread']} records not read"
-    if "why" in out or today not in kept.get("tokens", {}):
+    if "why" in out or today not in kept["tokens"]:
         return {"why": "nothing used yet"} | out
     n, tokens = sum(midnight(now) <= c[0] <= kept["until"] for c in made), kept["tokens"][today]
     return out | {"usd": kept["today"][today], "commits": n, "each": round(kept["today"][today] / n, 2) if n else None, "tokens": round(sum(tokens) / n) if n else None,
@@ -613,7 +629,7 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
     own = [p for p in ls or [] if p["level"] in ("coordinator", "worker")]
     who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
     if ls is not None:  # of this very moment, where sessions is the average of the last 60 minutes
-        out["agents"] = {"now": sum(p["state"] == "working" for p in own), "rest": sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)}
+        out["agents"] = {"now": sum(p["state"] == "working" and p["pane"] != "phantom" for p in ls), "rest": sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)}
     if work is None:
         return out | {"cause": "Unknown", "cause_lines": [silent]}
 

@@ -53,7 +53,7 @@ let spots = [];
 const spot = (x, y, width, height, mark, label, lines) => spots.push({ x, y, width, height, mark, label, lines });
 
 // What a part that is drawn from 0, 0 puts out, moved to its place.
-function placed(x, y, draw) { const all = out; out = []; const got = draw(), g = group({ x, y }, out); out = all; out.push(g); return got; }
+function placed(x, y, draw) { const all = out, size = f; out = []; const got = draw(), g = group({ x, y }, out); out = all; f = size; out.push(g); return got; }
 // The pointer finds each point of a chart from halfway to the one before it until halfway to the next.
 function points(x, y, h, p) {
   const at = p.points, half = i => (at[i].x + at[i + 1].x) / 2;
@@ -85,11 +85,11 @@ function agentsGauge() {
 }
 function costGauge() {
   const c = d.cost, old = c?.until && present(d) - c.until > 900, g = { title: "Cost per commit", note: old ? "Claude, until " + clock(c.until) : "Claude only", label: "Cost per commit, today" };
-  const why = !c ? "only counted for now" : c.why ?? (c.each == null ? "no commit yet today" : ""); if (why) return { ...g, show: "-", zones: [], word: "Unknown", c: GREY, rows: [], why, lines: [why] };
+  const why = !c ? (back ? "only counted for now" : d.why ?? "not counted yet") : c.why ?? (c.each == null ? "no commit yet today" : ""); if (why) return { ...g, show: "-", zones: [], word: "Unknown", c: GREY, rows: [], why, lines: [why] };
   // Few commits say little, since one long talk outweighs them.
-  const [word, colour] = c.commits < 50 ? ["Too early to say", GREY] : !c.hold ? ["No line is set", GREY] : c.each <= c.hold ? ["Under the line", GREEN] : c.each <= 1.25 * c.hold ? ["Just over", AMBER] : ["Over the line", RED], usd = v => "$" + v.toFixed(2), part = c.cached == null ? "Unknown" : Math.round(c.cached * 100) + "%";
+  const [word, colour] = c.commits < 50 ? ["Too early to say", GREY] : !c.hold ? [c.wrong ? "The line is no number" : "No line is set", GREY] : c.each <= c.hold ? ["Under the line", GREEN] : c.each <= 1.25 * c.hold ? ["Just over", AMBER] : ["Over the line", RED], usd = v => "$" + v.toFixed(2), part = c.cached == null ? "Unknown" : Math.round(c.cached * 100) + "%";
   return { ...g, v: c.each, show: usd(c.each), goal: c.hold, goalSays: c.hold && usd(c.hold), full: (c.hold || c.each || 1) * 2, zones: c.hold ? CHEAP : [], word, c: colour, rows: [["Tokens", thousands(c.tokens), "a commit", DIM], ["From cache", part, "of input", DIM]],
-    lines: ["by Claude's list price, without Copilot and Codex", "today: " + usd(c.usd) + " for " + num(c.commits) + " commits", ...(c.hold ? ["the line: " + usd(c.hold)] : []), "tokens for a commit: " + thousands(c.tokens), "input from the cache: " + part, "counted until " + clock(c.until)] };
+    lines: ["by Claude's list price, without Copilot and Codex", "today: " + usd(c.usd) + " for " + num(c.commits) + " commits", ...(c.hold ? ["the line: " + usd(c.hold)] : c.wrong ? ["in the settings: " + c.wrong] : []), "tokens for a commit: " + thousands(c.tokens), "input from the cache: " + part, "counted until " + clock(c.until)] };
 }
 function dial(g, cx, cy, r, thick) {
   const at = v => 180 + 180 * Math.max(0, Math.min(1, v / g.full)), arcs = (r, a, b, stroke, strokeWidth) => out.push(arc({ x: cx, y: cy, r, start: a, end: b, stroke, strokeWidth })), o = r + thick / 2 + 6;
@@ -283,21 +283,26 @@ function draw() {
 
 // The Floor's charts, the 3 gauges, what holds it up, and then the lists, each only where it has room.
 function layout(w, end) {
-  const x = 16, known = d.last != null, two = w >= 1268, beside = w >= 868, all = [commitsGauge(), agentsGauge(), costGauge()], third = (w - 28) / 3; let y = TOP;
-  const line = f * 2.1, ch = beside ? (two ? 190 : 170) : 310, room = end - y - line - 28, low = room < (beside ? 560 : 860);
-  // In a low pane the gauges stand first, and the charts go where both have no room.
-  const gh = beside ? Math.max(f * 13.5, Math.min(two ? f * 18.2 : 312, low ? room - ch : 999)) : 172, count = beside ? 3 : Math.max(1, Math.min(3, Math.floor((room + 14) / (gh + 14)))), gauges = beside ? gh : count * (gh + 14) - 14;
-  const top = room - gauges >= ch ? ch : !beside && room - gauges >= 130 ? 130 : 0; if (top) { top == 130 ? points(x, y, top, (card(x, y, w, top), placed(x, y, () => drawPace([w, top], 0, [])))) : charts(x, y, w, top); y += top + 14; }
-  all.slice(0, count).forEach((g, i) => beside ? gauge(g, x + i * (third + 14), y, third, gh) : gauge(g, x, y + i * (gh + 14), w, gh)); y += gauges + 14;
+  const x = 16, known = d.last != null, two = w >= 1268, beside = w >= 900, all = [commitsGauge(), agentsGauge(), costGauge()], third = (w - 28) / 3, line = f * 2.1; let y = TOP;
+  // In a low pane the gauges get lower first, then the charts go, and then a gauge.
+  const room = end - y - line - 14, most = beside ? (two ? f * 18.2 : 312) : 3 * 186 - 14, least = beside ? f * 13.5 : most, top = [beside ? (two ? 190 : 170) : 310, ...(beside ? [] : [130])].find(h => room - h - 14 >= least) ?? 0;
+  const gauges = Math.min(most, room - (top && top + 14)), count = beside ? 3 : Math.max(1, Math.min(3, Math.floor((gauges + 14) / 186))), gh = beside ? gauges : 172;
+  if (top == 130) { card(x, y, w, top); points(x, y, top, placed(x, y, () => drawPace([w, top], 0, []))); } else if (top) charts(x, y, w, top);
+  if (top) y += top + 14;
+  all.slice(0, count).forEach((g, i) => beside ? gauge(g, x + i * (third + 14), y, third, gh) : gauge(g, x, y + i * (gh + 14), w, gh)); y += (beside ? gh : count * 186 - 14) + 14;
   if (y + line <= end) cause(x, y, w, line); y += line + 14; if (!known) return;
   const th = f * 6 + 26 + (d.scheduled ? LINE() + 14 : 0), n = Math.max(1, d.waits?.length ?? 1), list = (n, least, most) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, Math.min(n, most))) });
-  if (!two) return y + 100 < end && column([d.waits?.length && { rank: 1, ...list(n, 2, 4), draw: waits }, { rank: 2, least: th, draw: tiles }, { rank: 3, ...list(d.projects.length, 3, 99), fills: true, draw: projects }], x, w, y, end);
+  if (!two) return y + 100 < end && column([d.waits?.length && { rank: 1, ...list(n, 2, 4), draw: waits }, { rank: 2, least: th, draw: tiles }, d.not_on_main && { rank: 3, ...list(d.not_on_main.length, 2, 4), draw: notMain }, { rank: 4, ...list(d.projects.length, 3, 99), fills: true, draw: projects }], x, w, y, end);
   // The sessions are as high as the numbers and who waits beside them.
   const half = (w - 14) / 2, right = x + half + 14, rows = Math.min(n, 5, Math.floor((end - y - th - 14 - HEAD() - 10) / ROW() + 0.01)), wh = rows > 0 ? listed(rows) : 0, h = th + (wh ? wh + 14 : 0);
   if (y + th > end) return; tiles(x, y, half, th); if (wh) waits(x, y + th + 14, half, wh); if (d.at_work) sessions(right, y, half, h); y += h + 14;
-  if (end - y >= listed(2)) { projects(x, y, half, end - y);
-    // Both lists of the right side, or only what landed where the pane is low.
-    const nh = listed(Math.max(1, Math.min(7, d.not_on_main?.length ?? 0))), both = d.not_on_main && y + nh + 14 + listed(3) <= end; if (both) notMain(right, y, half, nh); const ly = y + (both ? nh + 14 : 0); landed(right, ly, half, end - ly); }
+  if (end - y < listed(2)) return;
+  // On the right what is not on main, and below it what landed. Without room for both the three lists stand side by side, or what landed goes.
+  const open = d.not_on_main, rest = end - y, want = open ? listed(Math.max(1, Math.min(7, open.length))) : 0, fit = Math.min(want, listed(Math.max(0, rowsIn(rest - 14 - listed(3)))));
+  if (!open) { projects(x, y, half, rest); landed(right, y, half, rest); }
+  else if (fit >= Math.min(want, listed(4))) { projects(x, y, half, rest); notMain(right, y, half, fit); landed(right, y + fit + 14, half, rest - fit - 14); }
+  else if (w >= 1500) [projects, notMain, landed].forEach((list, i) => list(x + i * (third + 14), y, third, rest));
+  else { projects(x, y, half, rest); notMain(right, y, half, rest); }
 }
 
 // What was made today and is not on main, by project. The projects without room stand together in the last row.
@@ -305,7 +310,7 @@ function notMain(x, y, w, h) {
   const fit = rowsIn(h), all = d.not_on_main, cut = all.length > fit, rows = cut ? all.slice(0, fit - 1) : all, rest = all.slice(rows.length), side = Math.min(w * 0.36, f * 10), sum = all.reduce((s, p) => s + p[1], 0), full = w - 36 - side - f * 2.6, most = Math.max(1, ...all.map(p => p[1]));
   card(x, y, w, h); if (!all.length) say("Nothing", x + 18, y + HEAD(), { fill: GREEN }); say("Not on main yet", x + 18, y + 12, bold); out.push(text({ x: x + w - 18, y: y + 12, fontSize: f, align: "right", text: [{ text: num(sum), fill: AMBER, fontWeight: 700 }, { text: " of " + num(d.today) + " today", fill: DIM }] }));
   [...rows, ...(cut ? [[rest.length + " more", rest.reduce((s, p) => s + p[1], 0), true, 1]] : [])].forEach(([p, n, there, more], i) => { const yy = y + HEAD() + i * ROW(), bx = x + 18 + side; say(p, x + 18, yy, { fill: more ? DIM : LILAC, width: side - 12, maxLines: 1 });
-    if (!more) { const b = Math.max(6, full * n / most); bar(bx, yy + f * 0.35, b, f * 0.62, grade(1, 0, fade(AMBER, 0.45), AMBER)); if (!there && b + textWidth("not at GitHub", f, 400) + 20 < full) say("not at GitHub", bx + b + 12, yy); } say(num(n), x + w - 18, yy, { fill: INK, align: "right" });
+    if (!more) { const b = Math.max(6, full * n / most); bar(bx, yy + (there ? f * 0.35 : f * 0.08), b, f * (there ? 0.62 : 1.2), grade(1, 0, fade(AMBER, 0.45), AMBER)); if (!there) { const beside = b + textWidth("not at GitHub", f, 400) + 20 < full; say("not at GitHub", beside ? bx + b + 12 : bx + b - 10, yy, beside ? {} : { align: "right", fill: "#0d0718", fontWeight: 650 }); } } say(num(n), x + w - 18, yy, { fill: INK, align: "right" });
     spot(x, yy - f * 0.2, w, ROW(), { x: x + 8, y: yy - f * 0.18, width: w - 16, height: ROW() - 2, round: 8 }, more ? "Further projects" : p, more ? rest.map(q => q[0] + ": " + num(q[1])).slice(0, 12) : ["not on main yet: " + num(n), ...(there ? [] : ["no repository at GitHub, so nothing of it counts as on main"])]); });
 }
 // The line at the bottom: the keys of this view.
@@ -401,20 +406,20 @@ function view(name) { if (name != "now") return open(name, 0); turn++; rep = nul
 
 const FORM = 7;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
-const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
+const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; costs(); if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
 const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");
 // One count a minute is enough, however many screens are open: what another one wrote comes by the file.
 const tick = () => { if (!live || made || Date.now() / 1000 - live.at > 50) count(); };
 async function count() {
   counting = true; draw();
   try { await run({ limit: 55000 }, "python3", here + "/count.py"); wrong = ""; } catch (e) { wrong = "Counting failed: " + failed(e); }
-  counting = false; draw(); costs();
+  counting = false; draw();
 }
-// What Claude Code used is counted every 5 minutes, and cost.py sees to it that only one counts at a time. The next count of the commits takes it up.
-let paying = false;
-async function costs() {
-  if (paying || made || !live?.cost || Date.now() / 1000 - live.cost.until < 300) return;
-  paying = true; try { await run({ limit: 900000 }, "python3", here + "/cost.py"); } catch { } paying = false;  // why it failed stands in the numbers
+// What Claude Code used is counted every 5 minutes, in the background, so that the first count comes to its end also when this screen ends before. cost.py sees to it that only one counts at a time, and the next count of the commits takes it up.
+let paid = 0;
+function costs() {
+  const now = Date.now() / 1000; if (made || kept || live?.cost?.until == null || now - Math.max(paid, live.cost.until) < 300) return;
+  paid = now; run({ limit: 10000 }, "python3", here + "/cost.py", "start").catch(() => {});  // why a count failed stands in the numbers
 }
 // Reads 24 hours at a time, so only the first step back and each full day take some seconds.
 async function go(hours) {

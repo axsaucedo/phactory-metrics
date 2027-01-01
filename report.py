@@ -70,7 +70,7 @@ def cost_of(days, now):
     if not kept or kept.get("form") != cost.FORM:
         kept = None
     if not kept or not 0 <= now - kept["until"] < 120:
-        subprocess.Popen([sys.executable, count.HERE + "/cost.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        cost.start()
     today, values = count.midnight(now), []
     for d in days:
         at = count.midnight(d["commits"][0][0]) if d["commits"] else None
@@ -84,8 +84,8 @@ def cost_of(days, now):
     unknown = sorted({m for v in kept["unknown"].values() for m in v}) if kept else []
     failed = count.read(cost.FAILED)
     note = "counting failed" if failed else "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else time.strftime("counted until %-d %b, %H:%M", time.localtime(kept["until"])) if now - kept["until"] > 900 else "Claude's list price, no Copilot"
-    hold = count.settings().get("cost")
-    return {"kind": "bars", "title": "Cost for each commit, USD", "colour": "amber", "unit": "USD", "values": values, "note": note} | ({"target": float(hold), "target_name": f"hold {hold}"} if hold else {})
+    hold = count.hold(count.settings())
+    return {"kind": "bars", "title": "Cost for each commit, USD", "colour": "amber", "unit": "USD", "values": values, "note": note} | ({"target": hold, "target_name": f"hold {hold:.2f}"} if hold else {})
 
 
 def page(kind, back, now, wide=False, roomy=True):

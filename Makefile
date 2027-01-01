@@ -16,7 +16,7 @@ help:
 	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"
 	@echo "make test-all         the same, and the pictures and the speed too, up to JOBS=4 side by side. For a merge"
 	@echo "make lint             ruff for Python and shellcheck for the shell scripts, and no fault is let through"
-	@echo "make look             pictures of the screen in six sizes, into tmp/look"
+	@echo "make look             pictures of the screen in seven sizes, into tmp/look"
 	@echo "make film             docs/film.webp anew. It needs Pillow"
 	@echo "make clean            what the demo, the checks and the pictures left in tmp"
 

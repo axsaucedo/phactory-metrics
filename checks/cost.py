@@ -136,18 +136,30 @@ check("and the next one does", usd(alone(again=True)), 40.0)
 
 # What the gauge gets: dollars, tokens and the share of the cache for each commit until the count, or a reason.
 sys.path.insert(0, ROOT)
-os.environ["METRICS_DATA"] = BOX + "/alone/data"
+os.environ |= {"METRICS_DATA": BOX + "/alone/data", "METRICS_CLAUDE": BOX + "/alone/claude"}
 import count
 made, gauge = [(at(0) + i, "one", False) for i in range(4)] + [(NOW - 1, "one", False)], lambda **more: count.paid(NOW, made, {"cost": "0.80", **more})
 alone(at(0, 13), a=answer("a", at(0), new=M, read=3 * M, out=M))
 check("a commit of today costs what was used until the count, by those made until then", {k: v for k, v in gauge().items()}, {"until": at(0, 13), "hold": .8, "usd": 24.6, "commits": 4, "each": 6.15, "tokens": 5 * M // 4, "cached": .75})
 check("without a line in the settings there is none", gauge(cost=None)["hold"], None)
+check("a line that is no number stops nothing and is named", [(g["hold"], g["each"], g["wrong"]) for g in map(lambda c: gauge(cost=c), ("$0.80", "0,80"))], [(None, 6.15, "cost = $0.80 is no number"), (None, 6.15, "cost = 0,80 is no number")])
+kept = json.load(open(BOX + "/alone/data/cost.json"))
+put("alone/data/cost.json", {k: v for k, v in kept.items() if k != "tokens"})
+check("a count of an earlier version has no tokens, so it is not counted yet", gauge()["why"], "not counted yet")
 alone(a=answer("a", at(0), out=M) + answer("b", at(0), "claude-next-9", out=M))
 check("a model without a price leaves no number", (gauge().get("each"), gauge()["why"]), (None, "no price for claude-next-9"))
 alone(midnight(0) - 60, a=answer("a", at(1), out=M))
 check("nor does a count of yesterday", (gauge().get("each"), gauge()["why"]), (None, "not counted yet"))
 alone(a=answer("a", at(1), out=M))
 check("a day on which nothing was used says so", (gauge().get("each"), gauge()["why"]), (None, "nothing used yet"))
+
+# The first count takes minutes, and the screen that started it may end before.
+shutil.rmtree(BOX + "/alone/data"), os.makedirs(BOX + "/alone/data")
+subprocess.run([sys.executable, ROOT + "/cost.py", "start"], env=env | {"METRICS_NOW": str(NOW), "METRICS_CLAUDE": BOX + "/alone/claude", "METRICS_DATA": BOX + "/alone/data"}, check=True)
+end = time.time() + 30
+while not os.path.exists(BOX + "/alone/data/cost.json") and time.time() < end:
+    time.sleep(0.05)
+check("a count that was started in the background ends by itself", os.path.exists(BOX + "/alone/data/cost.json"), True)
 
 # The report: 50 commits yesterday, 100 today, 50 on the day with the unknown model, 49 four days ago.
 subprocess.run(["git", "init", "-q", "-b", "main", BOX + "/work/one"], check=True)

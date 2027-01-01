@@ -2,14 +2,15 @@
 """Counts what Claude Code used, in dollars at list price, day by day into data/cost.json. report.py starts it in the background.
 
   cost.py            count what is new since the last time. The first time it reads 30 days, which takes minutes
+  cost.py start      the same in the background. It goes on when the screen that started it ends
 
 Of its records it reads only times, ids, models and numbers of tokens, never what was said. Each answer counts once, also when it stands in
 several records. A finished day is kept, since Claude Code deletes old records.
 """
-import datetime, fcntl, json, os, re
+import datetime, fcntl, json, os, re, subprocess, sys
 import count
 
-RECORDS = os.environ.get("METRICS_CLAUDE", os.path.expanduser("~/.claude/projects"))
+RECORDS = count.RECORDS
 KEPT, FAILED = count.DATA + "/cost.json", count.DATA + "/cost.failed"
 FORM, DAYS = 2, 30  # Claude Code keeps its records for 30 days, unless it is told otherwise
 # Dollars for a million tokens at Anthropic's list price: new ones, stored for 5 minutes, stored for an hour, read from the cache, written.
@@ -120,5 +121,9 @@ def main():
             raise
 
 
+def start():
+    subprocess.Popen([sys.executable, count.HERE + "/cost.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 if __name__ == "__main__":
-    main()
+    start() if sys.argv[1:] == ["start"] else main()

@@ -19,7 +19,7 @@ At the top stand the two charts of the Floor's strip, the pace and the day addin
 - **Agents at work** at this moment, against as many as the target needs. The average of the last 60 minutes stands below it, since many may have come just now.
 - **Cost per commit** today by Claude's list price, against the line `cost` in the settings. Below it the tokens, and the share of the input that came from the cache. Under 50 commits it shows the number and does not judge.
 
-What holds it up is one line. Then come the numbers of the day, who waits, the sessions, the projects, what is not on main yet and what landed, as far as there is room. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
+What holds it up is one line. Then come the numbers of the day, who waits, the sessions, the projects, what is not on main yet and what landed, as far as there is room. What is not on main goes before what landed. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
 
 **Not taken:** a page of many numbers without an order. It shows everything and says nothing.
 

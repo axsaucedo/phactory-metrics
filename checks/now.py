@@ -361,15 +361,15 @@ with open(BOX + "/ph/log.jsonl", "w") as f:
     for t, r in ((now - 100, {"pane": "a", "state": "working"}), (now - 90, {"pane": "cut", "state": "working"}), (now - 50, {"op": "restart"}), (now - 1, {"op": "version"})):
         f.write(json.dumps({"t": t * 1000, **r}) + "\n")
 with open(BOX + "/ls.json", "w") as f:
-    json.dump([{"pane": p, "state": s, "level": l} for p, s, l in (("a", "working", "worker"), ("cut", "idle", "worker"), ("b", "blocked", "coordinator"), ("shell", "idle", ""))], f)
+    json.dump([{"pane": p, "state": s, "level": l} for p, s, l in (("a", "working", "worker"), ("cut", "idle", "worker"), ("b", "blocked", "coordinator"), ("shell", "idle", ""), ("free", "working", ""), ("phantom", "working", "phantom"))], f)
 waiting([("b", now - 50, "needs", "blocked"), ("b", now - 90, "permission", "blocked"), ("shut", now - 99, "needs", "gone")])
 targets([now - 5, 480, None])
 check("counting prints nothing", count("live", METRICS_LS=BOX + "/ls.json"), None)
 with open(BOX + "/data/now.json") as f:
     d = json.load(f)
 check("who waits and who has no work", d["cause_lines"][-1], "1 waits for you, 1 has no work")
-check("how many work at this moment and how many rest, without the one that waits", d["agents"], {"now": 1, "rest": 1})
-check("without a count of the cost there is a reason and no number", (d["cost"].get("each"), d["cost"]["why"]), (None, "not counted yet"))
+check("how many work at this moment, without the phantom as in their average, and how many rest", d["agents"], {"now": 2, "rest": 1})
+check("without Claude Code the cost says so, and has no number", d["cost"], {"why": "no records of Claude Code here"})
 check("who waits, the longest, once, and none that is closed", d["waits"], [["b", now - 90, "a permission"]])
 kept = sorted(os.listdir(BOX + "/data/days"))
 check("seven finished days are kept, and not today", (len(kept), time.strftime("%Y-%m-%d.json") in kept), (7, False))
@@ -429,6 +429,11 @@ os.makedirs(BOX + "/work/attic"), os.rename(BOX + "/work/two", BOX + "/work/atti
 repository("three", some(1, NOW, "feat: on main") + some(3, NOW, "feat: beside"))
 d = count()
 check("a folder that is left out gives its work no name", (sorted(p[0] for p in d["projects"]), d["last"]), (["alone", "one", "three"], 10))
+shutil.rmtree(BOX + "/work/attic"), os.rename(BOX + "/work/alone", BOX + "/work/attic")
+check("and a repository can be left out by its own name", sorted(p[0] for p in count()["projects"]), ["one", "three"])
+inside = BOX + "/attic"
+os.rename(BOX + "/work", inside)
+check("a folder of that name above all of them leaves only that one out", count("--at", str(NOW), METRICS_WORK=inside)["last"], 8)
 
 shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again

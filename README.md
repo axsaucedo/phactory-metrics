@@ -66,8 +66,8 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 96 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
-- `checks/cost.py`: 44 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
+- `checks/now.py`: 98 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
+- `checks/cost.py`: 47 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 53 checks of the strip: its size, its points and its fill against its own pixels, and when it counts.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
@@ -75,7 +75,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test-all` runs these, the pictures and the speed, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge.
 
-`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in six sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
+`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault. `make look` makes pictures in seven sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 
 ## License
 
