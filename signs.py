@@ -13,11 +13,11 @@
 6. The processor has been full, with less than 10 % idle, for 5 minutes while several runs of ph heavy go.
 
 Signs 4 to 6 come in one line, and below it stand the numbers to judge by how many runs may go side by side. Full memory is no sign here: the guard
-of phtop tells it.
+of phtop tells it. They need a ph with ph heavy --now and --places, and stay off with an older one.
 
 All that is new at one look is one message. A sign is told once until it is over, and one that comes back is told at most once an hour. What was seen and
 told is in data/signs.json. A source that doesn't answer gives no sign, and data/signs.log names it. For a check SIGNS_FROM is a folder with made-up
-answers: ls.json, work.json, heavy.json, credits, idle, load, memory and now.
+answers: ls.json, work.json, heavy.json, credits and now.
 """
 import calendar, json, os, re, subprocess, sys, time
 import count
@@ -49,24 +49,19 @@ def ask(name, *command, limit=20):
     return r.stdout
 
 
-def open_runs():
-    """The runs in ph heavy that go or wait, the oldest first. An older ph would take --list for a command and put it into the line, so its help is asked first."""
-    if not MADE_UP and "--list" not in ask("help", "ph", "help", "heavy"):
-        raise OSError("this ph has no ph heavy --list yet")
-    return sorted((r for r in json.loads(ask("heavy.json", "ph", "heavy", "--list", "--json")) if r["state"] in ("runs", "waits")), key=lambda r: r["asked"])
+def heavy():
+    """What goes and waits in ph heavy, and how the Mac is. An older ph would take --now for a command and put it into the line, so its help is asked first."""
+    if not MADE_UP and "--places" not in ask("help", "ph", "help", "heavy"):
+        raise OSError("this ph has no ph heavy --now and --places yet")
+    return json.loads(ask("heavy.json", "ph", "heavy", "--now", "--json"))
 
 
-def idle():
-    """How much of the processor is idle over 2 seconds, in percent."""
-    return float(re.findall(r"([\d.]+)% idle", ask("idle", "top", "-l", "2", "-s", "2", "-n", "0"))[-1])
-
-
-def numbers(go, runs, free):
-    """What the phantom needs to say how many runs may go side by side."""
-    load = re.findall(r"[\d.]+", ask("load", "sysctl", "-n", "vm.loadavg"))[0]
-    memory = re.search(r"(\d+)%", ask("memory", "memory_pressure", "-Q"))[1]
+def numbers(mac):
+    """What the phantom needs to say how many runs may go side by side, and how it says so."""
+    runs, known = mac["waits"], lambda n, unit="": "unknown" if n is None else f"{n:.0f}{unit}"
     oldest = f", the oldest {long(now - runs[0]['asked'])}" if runs else ""
-    return f"Runs: {len(go)} go, {len(runs)} wait{oldest}. Load {float(load):.0f}, processor {free:.0f}% idle, memory {memory}% available."
+    return (f"Runs: {len(mac['runs'])} go of at most {mac['places']}, {len(runs)} wait{oldest}. Load {known(mac['load'])}, processor idle {known(mac['idle'], '%')}, memory available {known(mac['free'], '%')}. "
+            "Judge how much should run side by side and change it with: ph heavy --places N \"WHY\". Aim for the most finished work.")
 
 
 def long(seconds):
@@ -95,9 +90,8 @@ def look(seen, rests):
 
     sessions = part("sessions", lambda: [p for p in json.loads(ask("ls.json", "ph", "ls", "--json")) if not p.get("phantom") and p["pane"] != "phantom"])
     work = part("work", lambda: json.loads(ask("work.json", "ph", "work", "ls", "--json")))
-    both = part("runs", open_runs)
-    runs, go = ([r for r in both or [] if r["state"] == s] for s in ("waits", "runs"))
-    free = part("idle", idle) if runs or len(go) > 1 else 100
+    mac = part("runs", heavy)
+    runs, go, free = (mac["waits"], mac["runs"], mac["idle"]) if mac else ([], [], None)
 
     command = count.settings().get("credits", "") or MADE_UP
 
@@ -122,7 +116,7 @@ def look(seen, rests):
         for t, who, what in sorted(stand, reverse=True):
             signs["questions " + who] = f"{who} ({what}, {long(t)})"
 
-    def mac():
+    def room():
         if since("mac", bool(runs) and free >= 50) >= 5 * MIN:
             signs["mac"] = f"{'A run waits' if len(runs) == 1 else 'Runs wait'} though the Mac has room."
 
@@ -132,16 +126,9 @@ def look(seen, rests):
             signs["full"] = f"The processor has been full for {long(full_for)} while {len(go)} runs go."
 
     def line():
-        places = {p["session"]: p["place"] for p in sorted((p for p in work if p["session"] and p.get("place") and p["state"] == "going"), key=lambda p: -p["place"])}
-        above = {p["pane"]: p.get("parent") for p in sessions}
-
-        def place(pane):
-            for _ in range(9):  # a run often waits in a pane that the session opened
-                if pane in places or not pane:
-                    return places.get(pane, 999)
-                pane = above.get(pane)
-            return 999
-        first = [(place(r["pane"]), r) for r in runs if now - r["asked"] > 20 * MIN and place(r["pane"]) <= 10]
+        places = {p["id"]: p["place"] for p in work if p.get("place")}
+        place = lambda r: places.get(r["piece"], 999)
+        first = [(place(r), r) for r in runs if now - r["asked"] > 20 * MIN and place(r) <= 10]
         name = lambda r: f"{r['what']} of {os.path.basename(r['folder'])}, {r['pane'] or 'no pane'}, {long(now - r['asked'])}"
         why = [f"{len(runs)} runs wait in ph heavy"] * (len(runs) > 10) + [f"place {n} of the work waits {long(now - r['asked'])} for its run" for n, r in sorted(first, key=lambda f: f[0])[:1]]
         if why:
@@ -154,12 +141,12 @@ def look(seen, rests):
             part("copilot", copilot)
     if sessions is not None and work is not None:
         part("finished", finished)
-    if None not in (both, free):
-        part("mac", mac), part("full", full)
-    if None not in (sessions, work, both):
+    if free is not None:
+        part("mac", room), part("full", full)
+    if None not in (work, mac):
         part("line", line)
     if signs.keys() & OF_RUNS:
-        signs["numbers"] = part("numbers", lambda: numbers(go, runs, free if free is not None else idle())) or "The numbers of the Mac can't be read."
+        signs["numbers"] = numbers(mac)
     still.update({k: t for k, t in seen.items() if k.split()[0] not in looked})
     return signs, still, silent, looked
 
