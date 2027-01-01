@@ -45,7 +45,7 @@ speed:
 read:
 	@sh -n now && sh -n checks/setup.sh && sh -n checks/install.sh && python3 -c "import ast, glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py') + glob.glob('*/*.py')]" && echo "all files can be read"
 
-# For GitHub's Macs, since it takes half an hour and no test gets a Mac of ours for itself. GONE="a step,another" names what was taken away on purpose.
+# For GitHub's Macs, since it takes half an hour and no test gets a Mac of ours for itself. GONE="a step;another" names what was taken away on purpose.
 slower:
 	@$(REAL) SLOWER_GONE="$(GONE)" checks/slower.py $(OLD) $(NEW) checks/speed.py
 

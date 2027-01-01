@@ -11,7 +11,7 @@ COMMAND prints a line for each step, `ok NAME: 12 ms` or `WRONG NAME: 120 ms`, o
 A step is slower if the times of NEW rank above those of OLD as they would by chance in less than 5 of 100 whole comparisons: the exact rank test, to one
 side, with its limit divided by the number of steps. All steps of a run together are 1 more such step. Steps that only NEW has can't be compared, so the
 middle of their times stays below SLOWER_MOST, which is 100 ms if nothing is said. A step that only OLD has is wrong too, since NEW may have broken off
-before it. Those that are gone on purpose are named in SLOWER_GONE, with a comma between them.
+before it. Those that are gone on purpose are named in SLOWER_GONE, with a semicolon between them.
 
 Green says that nothing was found. What is slower everywhere by a tenth is found nearly always, and a single step that is slower by a fifth often isn't.
 """
@@ -19,7 +19,7 @@ import itertools, os, re, shutil, statistics, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMES, CHANCE, MOST, NOTHING = 8, 0.05, float(os.environ.get("SLOWER_MOST", 100)), 2000
-GONE = {s.strip() for s in os.environ.get("SLOWER_GONE", "").split(",")}
+GONE = {s.strip() for s in os.environ.get("SLOWER_GONE", "").split(";")}
 
 
 def chance(old, new):
