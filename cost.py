@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Counts what Claude Code used, in dollars at list price, day by day into data/cost.json. report.py starts it in the background.
+"""Counts what Claude Code used, in dollars at list price, day by day into data/cost.json, and Copilot's credits into data/copilot.json. report.py and the
+screen start it in the background.
 
   cost.py            count what is new since the last time. The first time it reads 30 days, which takes minutes
   cost.py start      the same in the background. It goes on when the screen that started it ends
 
 Of its records it reads only times, ids, models and numbers of tokens, never what was said. Each answer counts once, also when it stands in
-several records. A finished day is kept, since Claude Code deletes old records.
+several records. A finished day is kept, since Claude Code deletes old records. Of Copilot's it reads only times and credits.
 """
 import datetime, fcntl, json, os, re, subprocess, sys
 import count
@@ -99,6 +100,59 @@ def add(kept, now):
             "unknown": {d: sorted(v) for d, v in unknown.items()}, "unread": len(unread), "open": {i: a for i, a in kept["open"].items() if not done(day(a[0]))}}
 
 
+QUARTER = 900  # seconds. Each midnight, also that of GitHub, is at the start of one
+
+
+def uses(path, start):
+    """Copilot's credits in one record from a place on, as {quarter of an hour: [credits, answers without a number]}, and the place after the last whole line."""
+    used = {}
+    with open(path, "rb") as f:
+        f.seek(start)
+        for line in f:
+            if not line.endswith(b"\n"):
+                break
+            start += len(line)
+            if b'"session.usage_record"' not in line and b'"session.compaction_complete"' not in line:
+                continue
+            try:
+                r = json.loads(line)
+                # An answer of the session or of its subagents, or a summary of what was said.
+                u = {"session.usage_record": lambda d: d["usage"], "session.compaction_complete": lambda d: d["compactionTokensUsed"]}[r["type"]](r["data"])
+                if (u.get("provider") or {}).get("kind", "copilot") != "copilot":  # a model that somebody else is paid for
+                    continue
+                at, nano = datetime.datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")).timestamp(), (u.get("copilotUsage") or {}).get("totalNanoAiu")
+                q = used.setdefault(str(int(at // QUARTER * QUARTER)), [0, 0])
+                q[0], q[1] = q[0] + (nano or 0) / 1e9, q[1] + (nano is None)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+    return used, start
+
+
+def add_credits(kept, now):
+    """Reads what is new in Copilot's records. What a deleted one had used stays."""
+    first, files = min(count.month_start(now), count.midnight(now)), {}
+    for name in os.listdir(count.COPILOT):
+        path, old = f"{count.COPILOT}/{name}/events.jsonl", kept.get(name, {"at": 0, "used": {}})
+        try:
+            s = os.stat(path)
+            if s.st_mtime < first:
+                continue
+            if s.st_size == old["at"]:
+                files[name] = old
+                continue
+            if s.st_size < old["at"]:  # written anew
+                old = {"at": 0, "used": {}}
+            used, at = uses(path, old["at"])
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        for q, (n, without) in old["used"].items():
+            a, b = used.get(q, (0, 0))
+            used[q] = [a + n, b + without]
+        files[name] = {"at": at, "used": {q: [round(n, 4), b] for q, (n, b) in used.items()}}
+    new = {name: f | {"used": {q: u for q, u in f["used"].items() if int(q) >= first}} for name, f in (kept | files).items()}
+    return {"until": now, "files": {name: f for name, f in new.items() if name in files or f["used"]}}
+
+
 def main():
     os.makedirs(count.DATA, exist_ok=True)
     with open(count.DATA + "/cost.lock", "w") as lock:
@@ -107,18 +161,35 @@ def main():
         except OSError:
             return  # another one counts
         os.nice(15)
-        try:
-            kept = count.read(KEPT)
-            if kept is None and os.path.exists(KEPT):  # its finished days cannot be counted again
-                raise OSError("data/cost.json cannot be read, so it is left as it is")
-            if not kept or kept["form"] != FORM:
-                kept = {"files": {}, "days": (kept or {}).get("days", {}), "open": {}}
-            count.save(KEPT, add(kept, count.clock()))
-            if os.path.exists(FAILED):
-                os.remove(FAILED)
-        except Exception as e:  # nobody sees what it prints, so the report says it
-            count.save(FAILED, f"{type(e).__name__}: {e}")
-            raise
+        counts = [(claude, FAILED)] + [(copilot, count.DATA + "/copilot.failed")] * os.path.isdir(count.COPILOT)
+        wrong = None
+        for one, failed in counts:  # one that fails may not stop the other
+            try:
+                one()
+                if os.path.exists(failed):
+                    os.remove(failed)
+            except Exception as e:  # nobody sees what it prints, so the report says it
+                count.save(failed, f"{type(e).__name__}: {e}")
+                wrong = wrong or e
+        if wrong:
+            raise wrong
+
+
+def claude():
+    kept = count.read(KEPT)
+    if kept is None and os.path.exists(KEPT):  # its finished days cannot be counted again
+        raise OSError("data/cost.json cannot be read, so it is left as it is")
+    if not kept or kept["form"] != FORM:
+        kept = {"files": {}, "days": (kept or {}).get("days", {}), "open": {}}
+    count.save(KEPT, add(kept, count.clock()))
+
+
+def copilot():
+    path = count.DATA + "/copilot.json"
+    kept = count.read(path)
+    if kept is None and os.path.exists(path):  # a deleted session cannot be counted again
+        raise OSError("data/copilot.json cannot be read, so it is left as it is")
+    count.save(path, add_credits(kept["files"] if kept else {}, count.clock()))
 
 
 def start():

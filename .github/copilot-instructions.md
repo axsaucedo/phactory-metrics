@@ -1,6 +1,6 @@
 # Working in phactory-metrics
 
-A screen in the terminal that says how coding agents do now, and the reports behind it. `count.py` counts, `cost.py` counts what Claude Code used, `now.js` draws, `report.py` makes the reports.
+A screen in the terminal that says how coding agents do now, and the reports behind it. `count.py` counts, `cost.py` counts what Claude Code and Copilot used, `now.js` draws, `report.py` makes the reports.
 
 - **Keep it simple.** The simplest thing that works. Python's own library and one script for the engine, no server and no database.
 - **Read first.** [adrs/metrics.md](../adrs/metrics.md) says why it is as it is, and [docs/METRICS.md](../docs/METRICS.md) what each number means.

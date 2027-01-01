@@ -30,10 +30,11 @@ WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("wor
 SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it is shown by
 PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 RECORDS = os.environ.get("METRICS_CLAUDE", os.path.expanduser("~/.claude/projects"))  # where Claude Code keeps what it used, for cost.py
+COPILOT = os.environ.get("METRICS_COPILOT", os.path.expanduser("~/.copilot/session-state"))  # the same of Copilot
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
-FORM = 7  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+FORM = 8  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def clock():
@@ -529,6 +530,7 @@ def look(moments, live=False):
     out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) | ({"sums": sums(t, [c[0] for c in made], came), "not_on_main": not_on_main(t, whose, came, places)} if made is not None else {}) for t in moments]
     if live and made is not None:
         out[0]["cost"] = paid(now, made, s)
+        out[0]["credits"] = credits(now, made, s)
     if live and made is not None and work is not None and (all_ := pieces()):
         out[0]["scheduled"] = scheduled(now, made, work, all_)
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
@@ -585,6 +587,26 @@ def paid(now, made, s):
     n, tokens = sum(midnight(now) <= c[0] <= kept["until"] for c in made), kept["tokens"][today]
     return out | {"usd": kept["today"][today], "commits": n, "each": round(kept["today"][today] / n, 2) if n else None, "tokens": round(sum(tokens) / n) if n else None,
                   "cached": round(tokens[3] / sum(tokens[:4]), 3) if sum(tokens[:4]) else None}
+
+
+def month_start(t):
+    """GitHub's month begins on the 1st at 0:00 UTC."""
+    d = time.gmtime(t)
+    return calendar.timegm((d.tm_year, d.tm_mon, 1, 0, 0, 0))
+
+
+def credits(now, made, s):
+    """Copilot's credits of this month and for each commit of today, from what cost.py counted last, or why not. None without Copilot."""
+    if not os.path.isdir(COPILOT):
+        return None
+    kept, failed, start, today = read(DATA + "/copilot.json"), read(DATA + "/copilot.failed"), month_start(now), midnight(now)
+    until = kept["until"] if kept else 0
+    if failed or until < max(start, today):
+        return {"until": until, "why": "counting failed: " + failed if failed else "not counted yet"}
+    sums = lambda since: [sum(u[i] for f in kept["files"].values() for t, u in f["used"].items() if int(t) >= since) for i in (0, 1)]
+    (month, without), (day, _), n = sums(start), sums(today), sum(today <= c[0] <= until for c in made)
+    return {"until": until, "name": time.strftime("%B", time.gmtime(now)), "month": round(month), "day": round(day), "commits": n, "each": round(day / n) if n else None, "without": without,
+            "of": s["copilot"] if isinstance(s.get("copilot"), int) else None}
 
 
 def spent(work, a, b):

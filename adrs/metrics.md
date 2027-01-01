@@ -17,7 +17,7 @@ At the top stand the two charts of the Floor's strip, the pace and the day addin
 
 - **Commits** of the last 60 minutes, against the target.
 - **Agents at work** at this moment, against as many as the target needs. The average of the last 60 minutes stands below it, since many may have come just now.
-- **Cost per commit** today by Claude's list price, against the line `cost` in the settings. Below it the tokens, and the share of the input that came from the cache. Under 50 commits it shows the number and does not judge.
+- **Cost per commit** today by Claude's list price, against the line `cost` in the settings. Below it Copilot's credits for a commit and its month, and without Copilot the tokens and the share of the input that came from the cache. They share no sum, since a month of credits is bought and the list price isn't what you pay. Under 50 commits it shows the number and does not judge.
 
 What holds it up is one line. Then come the numbers of the day, who waits, the sessions, the projects, what is not on main yet and what landed, as far as there is room. What is not on main goes before what landed. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
 
@@ -67,6 +67,8 @@ When a commit came to main is read from the merges in its history. `checks/again
 The week and the month show what each commit cost above the commits a day, with a line at the cost to hold. It is 1 number in dollars at list price, since a token read from the cache costs a hundredth of one that is written.
 
 Claude Code's records hold many gigabytes, so `cost.py` reads each only from where it stopped. The report starts it and doesn't wait: it shows what is there, and the open screen draws the new numbers a minute later. The first time takes minutes, and the chart says so.
+
+It counts Copilot's credits too, from the record that each session keeps on this Mac, by quarters of an hour, since GitHub's month begins at 0:00 UTC and a day at your midnight. To ask GitHub would need your login, and its number comes up to 2 hours late.
 
 **Not taken:** all tokens in 1 sum. Nearly all of them are read from the cache, so the cheapest kind would hide the others. Nor counting in each round of `count.py`, since nobody looks at the week all day.
 

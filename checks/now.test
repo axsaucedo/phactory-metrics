@@ -4,6 +4,7 @@ expect text "Not on main yet"
 expect text "Landed in this hour"
 expect text "on main"
 expect text "Cost per commit"
+expect text "Copilot"
 shot wide.png
 hints
 size 65x47

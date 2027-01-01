@@ -64,7 +64,7 @@ def count(*args, **env):
         f.write(f"[user]\n\temail = {ME}\n")
     with open(BOX + "/settings.conf", "w") as f:
         f.write("# made up\ntarget = 240\nusual = 5\ncopies = carried aside\nleft_out = attic\ncost = 0.80\n")  # 10 an hour, so 2 sessions are needed
-    env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
+    env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_COPILOT": BOX + "/copilot", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
            "GIT_CONFIG_GLOBAL": BOX + "/gitconfig", **env}
     r = subprocess.run([sys.executable, ROOT + "/count.py", *(args or ["--at", str(NOW)])], capture_output=True, text=True, env=env)
     if r.returncode:

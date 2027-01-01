@@ -84,13 +84,20 @@ function agentsGauge() {
     rows: [a ? ["Last 60 min", d.sessions, "on average", DIM] : ["That day", d.average, "on average", DIM], [back ? "Waited" : "Wait for you", wait ?? "Unknown", a ? a.rest + " rest" : "", DIM, wait ? AMBER : INK]],
     lines: [...(a ? ["now: " + a.now] : []), "needed: " + need, "the last 60 minutes: " + d.sessions + " on average", "the day until then: " + d.average + " on average", ...(wait == null ? [] : ["wait for you: " + wait]), ...(a ? ["without work: " + a.rest] : [])] };
 }
+// Copilot's rows below Claude's number, and what the pointer says of it. Nothing where there is no Copilot.
+function copilot() {
+  const c = d.credits; if (!c) return null; if (c.why) return { rows: [["Copilot", "Unknown", "", DIM]], lines: ["Copilot: " + c.why] };
+  const month = (c.without ? "at least " : "") + num(c.month);
+  return { rows: [["Copilot", c.each == null ? "-" : num(c.each), "credits a commit", DIM], ["Copilot's month", num(c.month), c.of ? Math.round(100 * c.month / c.of) + "% used" : "credits", DIM]],
+    lines: ["Copilot in " + c.name + ": " + month + (c.of ? " of " + num(c.of) : "") + " credits", "Copilot today: " + num(c.day) + " credits for " + num(c.commits) + " commits", "a credit is a cent", "Copilot counted until " + clock(c.until), ...(c.without ? ["its answers without a number: " + num(c.without)] : [])] };
+}
 function costGauge() {
-  const c = d.cost, old = c?.until && present(d) - c.until > 900, g = { title: "Cost per commit", note: old ? "Claude, until " + clock(c.until) : "Claude only", label: "Cost per commit, today" };
-  const why = !c ? (back ? "only counted for now" : d.why ?? "not counted yet") : c.why ?? (c.each == null ? "no commit yet today" : ""); if (why) return { ...g, show: "-", zones: [], word: "Unknown", c: GREY, rows: [], why, lines: [why] };
+  const c = d.cost, own = copilot(), old = c?.until && present(d) - c.until > 900, g = { title: "Cost per commit", note: old ? "Claude, until " + clock(c.until) : "Claude only", label: "Cost per commit, today" };
+  const why = !c ? (back ? "only counted for now" : d.why ?? "not counted yet") : c.why ?? (c.each == null ? "no commit yet today" : ""); if (why) return { ...g, show: "-", zones: [], word: "Unknown", c: GREY, rows: own?.rows.slice(-1) ?? [], why, lines: [why, ...(own?.lines ?? [])] };
   // Few commits say little, since one long talk outweighs them.
   const [word, colour] = c.commits < 50 ? ["Too early to say", GREY] : !c.hold ? [c.wrong ? "The line is no number" : "No line is set", GREY] : c.each <= c.hold ? ["Under the line", GREEN] : c.each <= 1.25 * c.hold ? ["Just over", AMBER] : ["Over the line", RED], usd = v => "$" + v.toFixed(2), part = c.cached == null ? "Unknown" : Math.round(c.cached * 100) + "%";
-  return { ...g, v: c.each, show: usd(c.each), goal: c.hold, goalSays: c.hold && usd(c.hold), full: (c.hold || c.each || 1) * 2, zones: c.hold ? CHEAP : [], word, c: colour, rows: [["Tokens", thousands(c.tokens), "a commit", DIM], ["From cache", part, "of input", DIM]],
-    lines: ["by Claude's list price, without Copilot and Codex", "today: " + usd(c.usd) + " for " + num(c.commits) + " commits", ...(c.hold ? ["the line: " + usd(c.hold)] : c.wrong ? ["in the settings: " + c.wrong] : []), "tokens for a commit: " + thousands(c.tokens), "input from the cache: " + part, "counted until " + clock(c.until)] };
+  return { ...g, v: c.each, show: usd(c.each), goal: c.hold, goalSays: c.hold && usd(c.hold), full: (c.hold || c.each || 1) * 2, zones: c.hold ? CHEAP : [], word, c: colour, rows: own?.rows ?? [["Tokens", thousands(c.tokens), "a commit", DIM], ["From cache", part, "of input", DIM]],
+    lines: ["by Claude's list price", "today: " + usd(c.usd) + " for " + num(c.commits) + " commits", ...(c.hold ? ["the line: " + usd(c.hold)] : c.wrong ? ["in the settings: " + c.wrong] : []), "tokens for a commit: " + thousands(c.tokens), "input from the cache: " + part, "counted until " + clock(c.until), ...(own?.lines ?? [])] };
 }
 function dial(g, cx, cy, r, thick) {
   const at = v => 180 + 180 * Math.max(0, Math.min(1, v / g.full)), arcs = (r, a, b, stroke, strokeWidth) => out.push(arc({ x: cx, y: cy, r, start: a, end: b, stroke, strokeWidth })), o = r + thick / 2 + 6;
@@ -106,9 +113,9 @@ function dial(g, cx, cy, r, thick) {
 // The title at the left and its note at the right, and the rows below, all smaller where the card is narrow.
 function titled(g, x, y, w) { const s = Math.min(f, f * (w - 14) / (textWidth(g.title, f, 650) + textWidth(g.note, f, 400))); say(g.title, x, y, { ...bold, fontSize: s }); say(g.note, x + w, y, { align: "right", fontSize: s }); }
 function rowsOf(g, x, y, w) {
-  if (g.why) return say(g.why, x, y, { width: w, maxLines: 2 });
+  if (g.why) say(g.why, x, y, { width: w, maxLines: g.rows.length ? 1 : 2 });
   const s = Math.min(f, ...g.rows.map(([name, v, more]) => f * (w - 24) / (textWidth(name, f, 400) + textWidth(String(v), f, 700) + textWidth(more, f, 400))));
-  g.rows.forEach(([name, v, more, c, fill], i) => { const yy = y + i * f * 1.6, o = { align: "right", fontSize: s }; say(name, x, yy, { fontSize: s }); if (more) say(more, x + w, yy, { ...o, fill: c }); say(v, x + w - (more ? textWidth(more, s, 400) + 8 : 0), yy, { ...o, fill: fill ?? INK, fontWeight: 700 }); });
+  g.rows.forEach(([name, v, more, c, fill], i) => { const yy = y + (g.why ? 1 : i) * f * 1.6, o = { align: "right", fontSize: s }; say(name, x, yy, { fontSize: s }); if (more) say(more, x + w, yy, { ...o, fill: c }); say(v, x + w - (more ? textWidth(more, s, 400) + 8 : 0), yy, { ...o, fill: fill ?? INK, fontWeight: 700 }); });
 }
 // A gauge with its word and its rows below it, or beside it where the card is wide and low. In a narrow and low one the rows are only behind the pointer.
 function gauge(g, x, y, w, h, below) {
@@ -407,7 +414,7 @@ function page(k) {
 }
 function view(name) { if (name != "now") return open(name, 0); turn++; rep = null; draw(); if (back) go(0); }
 
-const FORM = 7;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
+const FORM = 8;  // as in count.py. Numbers that an earlier version wrote are not drawn, the next count replaces them.
 const FAR = 6 * 24;  // hours back. Older ones would need repositories that rest since then.
 const take = s => { let n; try { n = JSON.parse(s); } catch { return; } if (n.form == FORM) { live = n; costs(); if (!back) d = n; if (rep && !rep.back && !rep.busy) open(rep.kind, 0, true); else draw(); } };
 const failed = e => String(e.message ?? e).trim().split("\n").pop().replace(/^\S+ failed \(exit status: \d+\): /, "");
@@ -418,10 +425,10 @@ async function count() {
   try { await run({ limit: 55000 }, "python3", here + "/count.py"); wrong = ""; } catch (e) { wrong = "Counting failed: " + failed(e); }
   counting = false; draw();
 }
-// What Claude Code used is counted every 5 minutes, in the background, so that the first count comes to its end also when this screen ends before. cost.py sees to it that only one counts at a time, and the next count of the commits takes it up.
+// What Claude Code and Copilot used is counted every 5 minutes, in the background, so that the first count comes to its end also when this screen ends before. cost.py sees to it that only one counts at a time, and the next count of the commits takes it up.
 let paid = 0;
 function costs() {
-  const now = Date.now() / 1000; if (made || kept || strip || live?.cost?.until == null || now - Math.max(paid, live.cost.until) < 300) return;
+  const now = Date.now() / 1000, until = live?.cost?.until ?? live?.credits?.until; if (made || kept || strip || until == null || now - Math.max(paid, until) < 300) return;
   paid = now; run({ limit: 10000 }, "python3", here + "/cost.py", "start").catch(() => {});  // why a count failed stands in the numbers
 }
 // Reads 24 hours at a time, so only the first step back and each full day take some seconds.
