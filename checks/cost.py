@@ -142,7 +142,7 @@ made, gauge = [(at(0) + i, "one", False) for i in range(4)] + [(NOW - 1, "one", 
 alone(at(0, 13), a=answer("a", at(0), new=M, read=3 * M, out=M))
 check("a commit of today costs what was used until the count, by those made until then", {k: v for k, v in gauge().items()}, {"until": at(0, 13), "hold": .8, "usd": 24.6, "commits": 4, "each": 6.15, "tokens": 5 * M // 4, "cached": .75})
 check("without a line in the settings there is none", gauge(cost=None)["hold"], None)
-check("a line that is no number stops nothing and is named", [(g["hold"], g["each"], g["wrong"]) for g in map(lambda c: gauge(cost=c), ("$0.80", "0,80"))], [(None, 6.15, "cost = $0.80 is no number"), (None, 6.15, "cost = 0,80 is no number")])
+check("a line that is no number stops nothing and is named", [(g["hold"], g["each"], g["wrong"]) for g in map(lambda c: gauge(cost=c), ("$0.80", "0,80", "nan"))], [(None, 6.15, "cost = $0.80 is no number"), (None, 6.15, "cost = 0,80 is no number"), (None, 6.15, "cost = nan is no number")])
 kept = json.load(open(BOX + "/alone/data/cost.json"))
 put("alone/data/cost.json", {k: v for k, v in kept.items() if k != "tokens"})
 check("a count of an earlier version has no tokens, so it is not counted yet", gauge()["why"], "not counted yet")

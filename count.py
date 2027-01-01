@@ -26,7 +26,7 @@ def lines(name):
 # The folder that this repository stands in, also when this is a worktree of it.
 BESIDE = os.path.dirname(os.path.dirname(subprocess.run(["git", "-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip() or HERE + "/.git"))
 # The folder with your repositories: from METRICS_WORK, or the first line of data/work, or BESIDE.
-WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), BESIDE))
+WORK = os.path.expanduser(os.environ.get("METRICS_WORK") or next(iter(lines("work")), BESIDE)).rstrip("/")  # a shell writes ~/code/ with Tab
 SHOWN = dict(l.split() for l in lines("names"))  # a folder and the name that it is shown by
 PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 RECORDS = os.environ.get("METRICS_CLAUDE", os.path.expanduser("~/.claude/projects"))  # where Claude Code keeps what it used, for cost.py
@@ -560,7 +560,8 @@ def count_now():
 def hold(s):
     """The dollars that a commit may cost by the settings, or None without such a line or with one that is no number."""
     try:
-        return float(s["cost"])
+        line = float(s["cost"])
+        return line if 0 <= line < float("inf") else None
     except (KeyError, TypeError, ValueError):
         return None
 
