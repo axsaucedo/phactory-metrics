@@ -10,7 +10,7 @@ subprocess.run([ROOT + "/docs/demo.py"], check=True)
 if os.path.exists(ROOT + "/tmp/demo/data/targets.json"):
     os.remove(ROOT + "/tmp/demo/data/targets.json")
 # An error of the script is a picture too, and answers keys. So first whether each view stands there without one.
-seen = subprocess.run([ROOT + "/now", "demo", "test", "floor"], input="size 38x47\nwait 9000\nfind Pace\nkey 3\nwait 9000\nkey 1\nkey Enter\nwait 100\nkey Escape\nkey t\nwait 100\nkey Escape\nkey ArrowLeft\nwait 20000\nmove 200,600\nwait 200\nfind commits\n", capture_output=True, text=True)
+seen = subprocess.run([ROOT + "/now", "demo", "test", "floor"], input="size 38x47\nwait 9000\nfind Cost\nkey 3\nwait 9000\nkey 1\nkey Enter\nwait 100\nkey Escape\nkey t\nwait 100\nkey Escape\nkey ArrowLeft\nwait 20000\nmove 200,120\nwait 200\nfind commits\n", capture_output=True, text=True)
 wrong = [l for l in (seen.stdout + seen.stderr).split("\n") if l.startswith("wrong")]
 if wrong or seen.returncode:
     sys.exit("\n".join(wrong) or seen.stdout[-600:] + seen.stderr[-600:])
@@ -56,7 +56,7 @@ def heard(seconds, until=None):
 failed = 0
 heard(8)
 move = lambda x, y: b"\x1b[<35;%d;%dM" % (x, y)
-for what, keys, rest in (("the pointer on the pace", move(200, 600), 0.6), ("one further on it", move(260, 600), 0.6), ("the gauge", move(300, 120), 0.6), ("a project", move(200, 1290), 0.6), ("away from all", move(2, 1540), 0.6),
+for what, keys, rest in (("the pointer on the pace", move(200, 120), 0.6), ("one further on it", move(260, 120), 0.6), ("the day adding up", move(260, 280), 0.6), ("a gauge", move(300, 460), 0.6), ("the cost", move(300, 820), 0.6), ("the work scheduled", move(300, 1285), 0.6), ("away from all", move(2, 1540), 0.6),
                          ("t, the target", b"t", 0.6), ("a digit", b"2", 0.6), ("Escape", b"\x1b", 0.6), ("t again", b"t", 0.6), ("Enter, sets it", b"\r", 9), ("Enter, why", b"\r", 0.6), ("Escape", b"\x1b", 0.6),
                          ("3, the week", b"3", 9), ("the pointer on a bar", move(380, 470), 0.6), ("left, the week before", b"\x1b[D", 9), ("1, now", b"1", 0.6), ("left, an hour back", b"\x1b[D", 20), ("one more", b"\x1b[D", 0.6), ("Backspace", b"\x7f", 0.6)):
     heard(0.4)

@@ -13,7 +13,13 @@ The first screen answers one question: are we on target in this hour, and what h
 | **Behind** | less |
 | **Stopped** | no commit in 60 minutes |
 
-The pace over the day has the most room, since it shows where the hour stands. The gauge is narrow, and what holds it up is one line. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
+At the top stand the two charts of the Floor's strip, the pace and the day adding up. The same code draws both places, and the pointer finds the same words. Below them are three gauges, each against its own goal:
+
+- **Commits** of the last 60 minutes, against the target.
+- **Agents at work** at this moment, against as many as the target needs. The average of the last 60 minutes stands below it, since many may have come just now.
+- **Cost per commit** today by Claude's list price, against the line `cost` in the settings. Below it the tokens, and the share of the input that came from the cache. Under 50 commits it shows the number and does not judge.
+
+What holds it up is one line. Then come the numbers of the day, who waits, the sessions, the projects, what is not on main yet and what landed, as far as there is room. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
 
 **Not taken:** a page of many numbers without an order. It shows everything and says nothing.
 
@@ -30,7 +36,7 @@ Commits followed the number of sessions at work closely when it was measured. So
 | It says | When |
 |---|---|
 | **Nobody works,** since when | no session at work |
-| **Too few sessions at work,** how many are needed, how many wait or have no work | fewer than the target needs |
+| **Too few agents in the last 60 min,** how many are needed, how many wait or have no work | fewer than the target needs |
 | **Each session is slow,** with the load of the Mac and the errors | enough sessions, but each makes fewer than usual |
 | **Nothing** | on target |
 

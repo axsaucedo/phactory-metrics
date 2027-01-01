@@ -112,7 +112,7 @@ function rowsOf(g, x, y, w) {
 // A gauge with its word and its rows below it, or beside it where the card is wide and low.
 function gauge(g, x, y, w, h) {
   card(x, y, w, h, fade(g.c, 0.08), fade(g.c, 0.4)); spot(x, y, w, h, { x: x + 1, y: y + 1, width: w - 2, height: h - 2, round: 14 }, g.label, g.lines);
-  if (w > h * 2) {
+  if (h < 200) {
     const r = Math.min((w * 0.42 - 70) / 2, h - 72), left = x + 2 * r + 100, room = x + w - 18 - left; dial(g, x + 30 + r, y + h - (h - r - 30) / 2 + 4, r, 16);
     titled(g, left, y + 12, room); say(g.word, left, y + 12 + f * 1.5, { fontSize: fits(g.word, f * 1.3, 700, room), fontWeight: 700, fill: g.c }); return rowsOf(g, left, y + h - f * 3.2 - 12, room);
   }

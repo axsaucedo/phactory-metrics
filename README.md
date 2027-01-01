@@ -43,7 +43,7 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 | Backspace | one step back |
 | `q` | ends it |
 
-The pointer shows the numbers of what is under it: a moment of the pace, the gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > ~/week.txt` writes it as letters into a file. `day` and `month` work too.
+The pointer shows the numbers of what is under it: a moment of the two charts, a gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > ~/week.txt` writes it as letters into a file. `day` and `month` work too.
 
 In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew when the numbers are older than four minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
 
@@ -53,12 +53,12 @@ Of commits the time, the address and the title. Of sessions only times, states a
 
 Only commits with your own addresses count: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
 
-[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors archive` names their folders, and what has the same title there counts once. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line. The lines `github` and `apart` of an earlier version do nothing any more.
+[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors archive` names their folders, and what has the same title there counts once. A line such as `left_out = archive` names a folder with old work that no longer counts. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line. The lines `github` and `apart` of an earlier version do nothing any more.
 
 ## What is missing
 
 - Why a session is slow. The screen says that it is, with the load of the Mac and the errors, but nothing records the wait for a build.
-- Cost, and the tokens of the agents.
+- The cost of Copilot, Codex and all others. Only Claude Code keeps the numbers for it.
 - Earlier than six days by the hour, and 37 days in the reports.
 - Linux. Only a Mac was tried.
 
@@ -66,8 +66,8 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 90 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
-- `checks/cost.py`: 39 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
+- `checks/now.py`: 96 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
+- `checks/cost.py`: 44 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
 - `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 53 checks of the strip: its size, its points and its fill against its own pixels, and when it counts.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.

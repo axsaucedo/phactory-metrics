@@ -2,13 +2,17 @@
 
 | Number | How it is counted |
 |---|---|
-| **Commits** | On all branches of all repositories in your folder, by the time they were made. Each once, also if it stands in several copies: the same second and title is the same commit. Merges count |
+| **Commits** | On all branches of all repositories in your folder, by the time they were made. Each once, also if it stands in several copies: the same second and title is the same commit. Merges count. What lies in a folder that `left_out` in the settings names counts nowhere, and a finished day keeps what it had |
 | **On main** | In the strip, the green part of the day: commits written today that are on the main branch here by then, pushed or not, in projects with a repository at GitHub. Of several folders with the same repository the highest counts. Older work that came to main today isn't in it, and the box at the pointer says how much that is. So the green never passes the line |
 | **The word** | The last 60 minutes against a 24th of the day's target: On target, Nearly from 80%, Behind, Stopped without a commit. In your hours of rest it is Resting, and the other hours need more |
 | **Faster, slower** | Against the 60 minutes before, and the same 60 of yesterday. Under 15% it is "about the same" |
 | **Sessions at work** | How many worked at once, on average, by the states in ph's log. The phantom, which leads the others, does not count. A quiet stretch in the log ends no turn, so hours in which the Mac slept in the middle of one are in it, and it is at most so much |
+| **Agents at work, now** | The sessions that work at this very moment, without the phantom, and those that rest: without work and without a question to you |
+| **Not on main yet** | Today's commits that are not on main by then, by project. Together they are all commits of the strip less those on main. A project without a repository at GitHub has no main that counts, so all of its commits stand there |
 | **Wait for you** | Sessions with a question or a request for a permission that came to you, also those that are closed since. What the phantom held back does not count |
 | **Cost for each commit** | In the week and the month: what Claude Code used on a day, at Anthropic's list price in dollars, divided by all commits of that day. It isn't what you pay, since a subscription has its own price. Commits by Copilot, Codex and by hand are in it and their cost isn't, so a day with many of them looks cheaper. Subagents, the fast mode and searches in the web are in it, and so is work outside of your folder. Today counts until the last count. A day with under 50 commits has no value, since a few commits with much talk would press all other days to the ground |
+| **Cost per commit** | The gauge: the same for today alone, until the last count, which the screen starts every five minutes. Under 50 commits the number stands there without a judgement. Without a sum that holds it says why |
+| **Tokens, from cache** | All tokens that Claude Code used today, in and out, for each commit, and the share of what went in that came from the cache |
 | **Hold** | The dollars that a commit may cost, from `cost` in `settings.conf` |
 | **Needed** | The target of an hour divided by what one session usually makes |
 | **Work scheduled** | What the accepted work of `ph work` still holds, also past midnight. For each piece its guess without what its session has worked on it already. One without a guess counts as the usual one of its project. One over its guess counts as long as finished pieces that ran over still took, in the middle. The commits are what so many hours of work made in the last 24 hours. Pieces that wait for you are left out |
