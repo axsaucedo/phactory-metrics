@@ -438,7 +438,7 @@ def settings():
     """From settings.conf, and over it what is set for this Mac alone in data/settings.conf."""
     with open(os.environ.get("METRICS_SETTINGS", HERE + "/settings.conf")) as f:
         both = [*f, *lines("settings.conf")]
-    return {k.strip(): int(v) if v.strip().isdigit() else v.strip() for k, v in (l.split("=") for l in both if "=" in l and not l.startswith("#"))}
+    return {k.strip(): int(v) if v.strip().isdigit() else v.strip() for k, v in (l.split("=", 1) for l in both if "=" in l and not l.startswith("#"))}
 
 
 def within(r, line):

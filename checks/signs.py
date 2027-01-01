@@ -19,14 +19,14 @@ FINE = {"ls": [session("phantom", phantom=True), session("harbour"), session("ti
 WAIT = FINE["heavy"]["waits"]
 
 
-def told(steps, seen=None, stop=0, send=False, rests=0):
+def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, **more):
     """Plays looks, as (seconds after NOW, what differs from FINE), and gives what each told."""
     os.makedirs(ROOT + "/tmp", exist_ok=True)
     box, out = tempfile.mkdtemp(dir=ROOT + "/tmp"), []
     try:
         os.makedirs(box + "/bin")
         with open(box + "/bin/ph", "w") as f:
-            f.write(f'#!/bin/sh\nprintf "%s\\n" "$3" > "{box}/heard"\nexit {stop}\n')
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$3" > "{box}/heard"\nsleep {slow}\nexit {stop}\n')
         os.chmod(box + "/bin/ph", 0o755)
         if seen is not None:
             with open(box + "/signs.json", "w") as f:
@@ -39,7 +39,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0):
                 f.write(str(NOW + after))
             if os.path.exists(box + "/heard"):
                 os.remove(box + "/heard")
-            env = os.environ | {"SIGNS_FROM": box} | ({} if send else {"PATH": box + "/bin:" + os.environ["PATH"]})
+            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + os.environ["PATH"]})
             subprocess.run([sys.executable, ROOT + "/signs.py", *(["rests", str(rests)] if rests and not after else [])], env=env, check=True, stdout=subprocess.DEVNULL)
             if send:
                 with open(box + "/signs.log") as f:
@@ -63,13 +63,13 @@ old_work = {"work": FINE["work"][:2] + [piece(None, "old", "done", NOW - 5 * HOU
 GO = [run("harbour", 9 * MIN), run("tide", 9 * MIN)]
 JUDGE = " Judge how much should run side by side and change it with: ph heavy --places N \"WHY\". Aim for the most finished work."
 ONE = {  # each sign: what is made up, since when, and what is told
-    "Copilot idle": ({"ls": no_copilot}, {"copilot": NOW - 12 * MIN}, "No Copilot session has worked for 12 min, and 1,000 credits are left."),
-    "no piece in 3 hours": (old_work, {"finished": NOW - 4 * HOUR}, "No piece was finished with proof in 3 hours, and sessions worked all the time. The last one was 5 h 00 ago."),
+    "Copilot idle": ({"ls": no_copilot}, {"copilot": NOW - 12 * MIN}, "No Copilot session worked at any look for 12 min, and 1,000 credits are left."),
+    "no piece in 3 hours": (old_work, {"finished": NOW - 4 * HOUR}, "No piece was finished with proof in 3 hours, and sessions worked at each look. The last one was 5 h 00 ago."),
     "a question": (asks(("kite", NOW - 16 * MIN, "permission")), {}, "At a question for over 15 minutes: kite (a permission, 16 min)."),
-    "the Mac idle": (heavy(WAIT, idle=90), {"mac": NOW - 6 * MIN}, "Runs wait though the Mac has room.\nRuns: 0 go of at most 6, 2 wait, the oldest 50 min. Load 22, processor idle 90%, memory available 42%." + JUDGE),
-    "the processor full": (heavy(WAIT, GO, 3), {"full": NOW - 6 * MIN}, "The processor has been full for 6 min while 2 runs go.\nRuns: 2 go of at most 6, 2 wait, the oldest 50 min. Load 22, processor idle 3%, memory available 42%." + JUDGE),
+    "the Mac idle": (heavy(WAIT, idle=90), {"mac": NOW - 6 * MIN}, "Runs wait though the Mac has room.\nRuns: 0 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 90%, memory available 42%." + JUDGE),
+    "the processor full": (heavy(WAIT, GO, 3), {"full": NOW - 6 * MIN}, "The processor was full at each look for 6 min, and 2 runs go.\nRuns: 2 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 3%, memory available 42%." + JUDGE),
     "the line": (heavy([run("tide", i * MIN) for i in range(1, 11)] + [run("p9", 25 * MIN, "make lint")]), {},
-                 "11 runs wait in ph heavy, and place 1 of the work waits 25 min for its run. The oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min.\nRuns: 0 go of at most 6, 11 wait, the oldest 25 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
+                 "11 runs wait in ph heavy. Place 1 of the work waits 25 min for its run.\nRuns: 0 go of at most 6, 11 wait, the oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
 }
 if real:
     for name, (other, seen, _) in ONE.items():
@@ -90,13 +90,13 @@ spoke = lambda steps, **more: [i for i, t in enumerate(told(steps, {}, **more)) 
 check("1 run that fills the processor is no sign", told([(0, heavy(runs=GO[:1], idle=3))], {"full": NOW - HOUR})[0], "")
 check("  and a full one for a moment neither", told([(0, heavy(runs=GO, idle=3))], {})[0], "")
 check("numbers of the Mac that ph can't read are named, and hide no sign", told([(0, heavy([run("harbour", 25 * MIN)], load=None, idle=None, free=None))], {"mac": NOW - HOUR, "full": NOW - HOUR})[0].split("\n")[1],
-      "Runs: 0 go of at most 6, 1 wait, the oldest 25 min. Load unknown, processor idle unknown, memory available unknown." + JUDGE)
+      "Runs: 0 go of at most 6, 1 wait, the oldest: make test-all of lighthouse, harbour, 25 min. Load unknown, processor idle unknown, memory available unknown." + JUDGE)
 check("a sign of the runs that was told already brings no numbers to another", told([(0, ONE["the line"][0]), (5 * MIN, {**ONE["the line"][0], **KITE})], {})[1], "At a question for over 15 minutes: kite (a permission, 21 min).")
 check("a sign that stands for 5 hours is told once", spoke([fresh(i, KITE) for i in range(30)]), [0])
 check("one that comes and goes is told once an hour", spoke([fresh(i, KITE if i % 2 == 0 else {}) for i in range(20)]), [0, 6, 12, 18])
 check("one that came back within the hour is told when the hour is over", spoke([fresh(i, {} if i == 1 else KITE) for i in range(20)]), [0, 6])
 check("one that is over for more than an hour is told at once", spoke([fresh(i, {} if 1 <= i <= 8 else KITE) for i in range(20)]), [0, 9])
-both = asks(("kite", NOW - HOUR, "needs"), ("gull", NOW - HOUR, "needs"))
+both = asks(("kite", NOW - 16 * MIN, "permission"), ("gull", NOW - HOUR, "needs"))
 check("a second session that asks is told alone", told([fresh(0, KITE), fresh(1, both)], {})[1], "At a question for over 15 minutes: gull (a question, 70 min).")
 check("a source that is silent for a look doesn't end a sign", spoke([fresh(i, {"ls": "no json"} if i == 7 else KITE) for i in range(20)]), [0])
 check("  and not what has lasted", told([(0, {"ls": no_copilot}), (5 * MIN, {"ls": "no json"}), (10 * MIN, {"ls": no_copilot})], {})[2][:10], "No Copilot")
@@ -105,6 +105,23 @@ check("  and the other signs are told", bool(told([fresh(0), fresh(1, KITE)], {}
 check("one that the phantom didn't get is told at the next look", [bool(t) for t in told([(0, ONE["a question"][0]), (5 * MIN, ONE["a question"][0])], {}, stop=1)], [True, True])
 check("a source that doesn't answer hides no other sign", told([(0, {"heavy": "no json", "work": "", **ONE["a question"][0]})], {})[0], ONE["a question"][2])
 check("after a gap nothing is taken for having lasted", told([(HOUR, {"ls": no_copilot, **heavy()})], {"copilot": NOW - HOUR})[0], "")
+# What a reader found.
+check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=2), [0])
+check("while the memory is critical runs have to wait", told([(0, heavy(WAIT, idle=90, memory="critical"))], {"mac": NOW - HOUR})[0], "")
+later = lambda at: asks(("kite", NOW + at * MIN, "needs"))
+check("a second question of a session isn't taken for the first", spoke([fresh(0, later(0)), fresh(1, later(9)), fresh(2, later(9)), fresh(3, later(9))]), [3])
+check("  and is told though the first was told a moment ago", spoke([fresh(0, later(-20)), fresh(1, later(5)), fresh(2, later(5)), fresh(3, later(5))]), [0, 2])
+LONG = [run("tide", MIN)] * 11
+check("a piece at the top that waits long is told also while over 10 wait", spoke([fresh(0, heavy(LONG)), fresh(1, heavy(LONG + [run("harbour", 30 * MIN)]))]), [0, 1])
+check("  and the next such piece too", spoke([fresh(0, {**heavy([run("harbour", HOUR)])}), fresh(1, {"work": FINE["work"] + [piece(2, "gull")], **heavy([{**run("gull", HOUR), "piece": "x2"}])})]), [0, 1])
+check("an answer of ph in another form hides no other sign", told([(0, {"heavy": {"waits": []}, **KITE})], {})[0], ONE["a question"][2])
+asleep = time.localtime(NOW).tm_hour
+with tempfile.TemporaryDirectory(dir=ROOT + "/tmp") as box:
+    with open(box + "/settings.conf", "w") as f:
+        f.write("target = 100\nusual = 5\ncredits = /bin/echo --json=yes left 5\n")
+    seen = subprocess.run([sys.executable, "-c", "import count; print(count.settings()['credits'])"], cwd=ROOT, env=os.environ | {"METRICS_SETTINGS": box + "/settings.conf", "METRICS_DATA": box}, capture_output=True, text=True).stdout.strip()
+    check("a command in the settings may have words and a = behind it", seen, "/bin/echo --json=yes left 5")
+check("in the hours of rest that t sets an idle Copilot is no sign", told([(0, {"ls": no_copilot, "targets": [[0, 100, [asleep, (asleep + 1) % 24]]]})], {"copilot": NOW - HOUR})[0], "")
 everything = told([(0, {"ls": no_copilot + asks(*((f"kite-{i}", NOW - HOUR, "needs") for i in range(6)))["ls"][4:], **old_work, **heavy(ONE["the line"][0]["heavy"]["waits"], idle=90)})], {"copilot": NOW - HOUR, "finished": NOW - 4 * HOUR, "mac": NOW - HOUR})[0]
 check("all that can come at once is 5 lines", len(everything.split("\n")), 5)
 sys.exit(failed > 0)
