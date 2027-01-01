@@ -14,7 +14,7 @@ utc = lambda t: time.strftime("%Y-%m-%d %H:%M", time.gmtime(t))
 session = lambda pane, program="claude", state="working", **more: {"pane": pane, "program": program, "state": state, "phantom": False, "parent": "phantom", "waiting_since": None, "kind": "", **more}
 piece = lambda place, who, state="going", ended=0: {"id": f"x{place}", "place": place, "session": who, "state": state, "proof": "a test" if ended else "", "ended": utc(ended) if ended else ""}
 run = lambda pane, ago, what="make test-all": {"what": what, "piece": "x12" if pane == "tide" else "x1", "folder": "/made/up/lighthouse", "pane": pane, "asked": NOW - ago, "began": 0}
-heavy = lambda waits=(), runs=(), idle=20, **more: {"heavy": {"places": 6, "load": 21.6, "idle": idle, "free": 42, "memory": "well", "runs": list(runs), "waits": sorted(waits, key=lambda r: r["asked"]), **more}}
+heavy = lambda waits=(), runs=(), idle=20, **more: {"heavy": {"places": 6, "load": 21.6, "idle": idle, "free": 42, "memory": "well", "timed": False, "runs": list(runs), "waits": sorted(waits, key=lambda r: r["asked"]), **more}}
 FINE = {"held": "0", "ls": [session("phantom", phantom=True), session("harbour"), session("tide", "copilot"), session("p9", "zsh", "working", parent="harbour")],
         "work": [piece(1, "harbour"), piece(12, "tide"), piece(None, "old", "done", NOW - HOUR)], "credits": "used 5 left 1000 overage 0", **heavy([run("harbour", 5 * MIN), run("tide", 50 * MIN)])}
 WAIT = FINE["heavy"]["waits"]
@@ -149,6 +149,7 @@ check("without a ph the Mac still hears", noted([at(0, FULL)], bare="ph")[0][:16
 # What a reader found.
 check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=2), [0])
 check("while the memory is critical runs have to wait", told([(0, heavy(WAIT, idle=90, memory="critical"))], {"mac": NOW - HOUR})[0], "")
+check("while a part that judges time wants the Mac for itself runs have to wait", told([(0, heavy(WAIT, idle=90, timed=True))], {"mac": NOW - HOUR})[0], "")
 later = lambda at: asks(("kite", NOW + at * MIN, "needs"))
 check("a second question of a session isn't taken for the first", spoke([fresh(0, later(0)), fresh(1, later(9)), fresh(2, later(9)), fresh(3, later(9))]), [3])
 check("  and is told though the first was told a moment ago", spoke([fresh(0, later(-20)), fresh(1, later(5)), fresh(2, later(5)), fresh(3, later(5))]), [0, 2])

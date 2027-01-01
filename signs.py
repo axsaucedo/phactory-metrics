@@ -10,7 +10,8 @@ Of a hold-up, which is sign 5 or 7, you hear too, by a notification of the Mac.
    The hours of rest that t on the screen sets count as rest too.
 2. Sessions worked at each look for 3 hours, and no piece was finished with proof in that time.
 3. A session has stood at a question for 15 minutes.
-4. At each look for 5 minutes the processor was idle by half or more and runs waited in ph heavy, and the memory isn't critical, since then they have to.
+4. At each look for 5 minutes the processor was idle by half or more and runs waited in ph heavy, and they don't have to wait: the memory
+   isn't critical, and no part that judges time has the Mac for itself or waits for that.
 5. Over 10 runs wait in ph heavy, or one of a piece at the places 1 to 10 has waited over 20 minutes.
 6. The processor was full, with less than 10 % idle, at each look for 5 minutes while several runs of ph heavy went.
 
@@ -66,7 +67,7 @@ def heavy():
     if not MADE_UP and "--places" not in ask("help", "ph", "help", "heavy"):
         raise OSError("this ph has no ph heavy --now and --places yet")
     said = json.loads(ask("heavy.json", "ph", "heavy", "--now", "--json"))
-    return {k: said[k] for k in ("waits", "runs", "places", "load", "idle", "free", "memory")}
+    return {k: said[k] for k in ("waits", "runs", "places", "load", "idle", "free", "memory", "timed")}
 
 
 def held():
@@ -162,7 +163,7 @@ def look(seen, rests):
                     signs[key] = (waited, f"{p['pane']} ({'a permission' if p.get('kind') == 'permission' else 'a question'}, {long(waited)})")
 
     def room():
-        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical" and short is None) >= 5 * MIN:
+        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical" and not mac["timed"] and short is None) >= 5 * MIN:
             signs["mac"] = f"{'A run waits' if len(runs) == 1 else 'Runs wait'} though the Mac has room."
 
     def full():
