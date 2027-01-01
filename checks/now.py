@@ -100,6 +100,11 @@ check("nobody works", (d["cause"], d["cause_lines"], d["short"]), ("Nobody works
 world(3, turns=busy(1))
 d = count()
 check("too few sessions", (d["cause"], d["cause_lines"]), ("Too few agents in the last 60 min", ["1.0 in this hour, about 2 needed"]))
+for n, cause in ((2, "Each session is slow"), (1, "Too few agents in the last 60 min")):  # 7 commits an hour, so 2.3 sessions
+    world(3, turns=busy(n))
+    with open(BOX + "/seven.conf", "w") as f:
+        f.write("target = 168\nusual = 3\n")
+    check(f"{n} at work where about 2 are needed, as the gauge says", count(METRICS_SETTINGS=BOX + "/seven.conf")["cause"], cause)
 world(4, turns=busy(4), errors=[NOW - 60, NOW - 7200])
 d = count()
 check("enough sessions, each slow", (d["cause"], d["cause_lines"]), ("Each session is slow", ["1 commits an hour each, usually 5", "1 error in this hour"]))
@@ -371,6 +376,14 @@ check("who waits and who has no work", d["cause_lines"][-1], "1 waits for you, 1
 check("how many work at this moment, without the phantom as in their average, and how many rest", d["agents"], {"now": 2, "rest": 1})
 check("without Claude Code the cost says so, and has no number", d["cost"], {"why": "no records of Claude Code here"})
 check("who waits, the longest, once, and none that is closed", d["waits"], [["b", now - 90, "a permission"]])
+with open(BOX + "/waits.json") as f:
+    rows = json.load(f)
+with open(BOX + "/waits.json", "w") as f:
+    json.dump(rows | {"open": [{"pane": "", "who": "tide", "waiting_since": now - 70, "kind": "needs", "group": "holds", "state": "done"}]}, f)
+count("live", METRICS_LS=BOX + "/ls.json")
+check("a question whose session has no pane any more keeps its name", json.loads(open(BOX + "/data/now.json").read())["waits"], [["tide", now - 70, "a question"]])
+with open(BOX + "/waits.json", "w") as f:
+    json.dump(rows, f)
 kept = sorted(os.listdir(BOX + "/data/days"))
 check("seven finished days are kept, and not today", (len(kept), time.strftime("%Y-%m-%d.json") in kept), (7, False))
 with open(f"{BOX}/data/days/{kept[-1]}") as f:

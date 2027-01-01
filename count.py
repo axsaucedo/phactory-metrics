@@ -348,7 +348,7 @@ def waits(rows):
         # ph empties pane once it is closed, and who stays. What the phantom held was never yours.
         name = lambda r: r["pane"] or r.get("who") or ""
         there = lambda r: r["group"] == "holds" and name(r) and "phantom" not in (r["pane"], r.get("who")) and not r.get("held")
-        return [(r["pane"], r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(name(r), r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
+        return [(name(r), r["waiting_since"], None, what(r)) for r in rows["open"] if there(r) and r["state"] != "gone"] + [(name(r), r["since"], r["left"], what(r)) for r in rows["past"] if there(r)]
     except (TypeError, KeyError):
         return None
 
@@ -674,7 +674,7 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
         out |= {"cause": "Nobody works", "cause_lines": [f"since {clock(ended)}" if ended and ended > now - DAY else "for more than a day"]}
     elif last >= target:
         out |= {"cause": "Nothing", "cause_lines": [at_work]}
-    elif out["sessions"] < needed:
+    elif out["sessions"] < (int(needed + 0.5) or needed):  # by the whole number that the gauge and the text say
         out |= {"cause": "Too few agents in the last 60 min", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
     else:
         load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if ls else ""
