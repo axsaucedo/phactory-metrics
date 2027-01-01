@@ -32,7 +32,7 @@ PH = os.environ.get("METRICS_PH", os.path.expanduser("~/.ph"))
 SKIP = {".git", "tmp", "node_modules", "target", ".venv", "venv", "deps", "worktrees"}
 HOUR, DAY = 3600, 86400
 DAY_FORM = 2  # the same for the file of a finished day
-FORM = 6  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
+FORM = 7  # one more whenever what is written changes its form, here and in now.js, so that an older file is not drawn
 
 
 def clock():
@@ -97,7 +97,7 @@ def repositories(now, days=8):
     kept = read(DATA + "/repositories.json") if days == 8 else None
     # One that is gone may have been moved, and then its work stands in a folder that is not listed yet.
     if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR and all(map(os.path.isdir, kept["active"])):
-        return kept["active"]
+        return [r for r in kept["active"] if not within(r, "left_out")]
     found = []
     for folder, folders, _ in os.walk(WORK):
         if ".git" in folders:
@@ -110,7 +110,7 @@ def repositories(now, days=8):
     active = [r for r in found if newest[r] is None or int(newest[r] or 0) >= since]
     if days == 8:
         save(DATA + "/repositories.json", {"at": clock(), "work": WORK, "active": active})
-    return active
+    return [r for r in active if not within(r, "left_out")]
 
 
 def owner():
@@ -153,7 +153,7 @@ def on_github(places):
 
 
 def commits(now, since, hour, days=8):
-    """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, and what landed since hour."""
+    """Each commit of yours once, as (second, project, is it a fix), the repositories that could not be read, what landed since hour, and the project of each (second, title)."""
     seen, unread, places, mine, titles = {}, [], repositories(now, days), owner(), {}
     for r in filter(os.path.isdir, places):  # one may have been deleted since they were looked up
         out = log(r, since - DAY, "--all", "--format=%at%x1f%ae%x1f%s")
@@ -174,7 +174,7 @@ def commits(now, since, hour, days=8):
         raise OSError("git could not be read")
     fresh = {p for (at, _), p in seen.items() if at > hour}
     done = landed(now, hour, [r for r in places if os.path.basename(r) in fresh], mine)
-    return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread, done
+    return sorted((at, SHOWN.get(p, p), bool(re.match(r"fix[(:!]", title))) for (at, title), p in seen.items()), unread, done, {c: SHOWN.get(p, p) for c, p in seen.items()}
 
 
 def landed(now, since, places, mine):
@@ -232,6 +232,14 @@ def sums(now, times, came):
     until = lambda v, moments: [bisect.bisect_right(v, t) for t in moments]
     return {"all": until([t for t in times if today <= t], quarters), "main": until(sorted(max(at, made) for (made, _), at in came.items() if made >= today), quarters),
             "yesterday": until(was, range(yesterday, today + 1, 900)), "older": sum(made < today <= at <= now for (made, _), at in came.items())}
+
+
+def not_on_main(now, whose, came, places):
+    """The commits of today that are not on main by then, as [project, how many, whether it has a repository at GitHub], the most first. Together they are the two sums of the strip, the first less the second."""
+    today, named = midnight(now), {n.split(":")[0] for n in str(settings().get("on_github", "")).split()}
+    left = collections.Counter(p for c, p in whose.items() if today <= c[0] <= now and came.get(c, now + 1) > now)
+    there = {p for r in places for p in [SHOWN.get(os.path.basename(r), os.path.basename(r))] if p in left and os.path.isdir(r) and (says(r)[1] or os.path.basename(r) in named)}
+    return sorted(([p, n, p in there] for p, n in left.items()), key=lambda p: (-p[1], p[0]))
 
 
 def to_main(a, b, places):
@@ -432,9 +440,14 @@ def settings():
     return {k.strip(): int(v) if v.strip().isdigit() else v.strip() for k, v in (l.split("=") for l in both if "=" in l and not l.startswith("#"))}
 
 
+def within(r, line):
+    """Whether a repository lies in one of the folders that this line of the settings names."""
+    return any(f"/{name}/" in r for name in str(settings().get(line, "")).split())
+
+
 def is_copy(r):
-    """Whether a repository lies in one of the folders that copies names, where work of others here is only carried over to."""
-    return any(f"/{name}/" in r for name in str(settings().get("copies", "")).split())
+    """Whether work of others here is only carried over to this repository."""
+    return within(r, "copies")
 
 
 def target_at(t, s):
@@ -493,12 +506,13 @@ def look(moments, live=False):
     s, now, first = settings(), moments[0], min(moments)
     today = midnight(now)
     back = [d for d in (midnight(today - i * DAY + HOUR) for i in range(1, 8)) if live and not kept_day(d)]
-    made, unread, done, why = None, [], [], ""
+    made, unread, done, whose, why = None, [], [], {}, ""
     try:
-        made, unread, done = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
+        made, unread, done, whose = commits(now, min([midnight(midnight(first) - HOUR) - HOUR, *back]), first - HOUR)
     except OSError as e:
         why = str(e)
-    came = reached(midnight(first), repositories(now)) if made is not None else {}
+    places = repositories(now) if made is not None else []
+    came = reached(midnight(first), places)
     ls, work, errors, silent = sessions_now() if live else None, None, [], ""
     try:
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
@@ -506,7 +520,9 @@ def look(moments, live=False):
         silent = f"ph's log cannot be read: {e.strerror or e}"
     rows = waited()
     asked = waits(rows)
-    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) | ({"sums": sums(t, [c[0] for c in made], came)} if made is not None else {}) for t in moments]
+    out = [view(t, s, made, unread, done, why, work, errors, silent, asked, ls) | ({"sums": sums(t, [c[0] for c in made], came), "not_on_main": not_on_main(t, whose, came, places)} if made is not None else {}) for t in moments]
+    if live and made is not None:
+        out[0]["cost"] = paid(now, made, s)
     if live and made is not None and work is not None and (all_ := pieces()):
         out[0]["scheduled"] = scheduled(now, made, work, all_)
     # A finished day is kept once both can be read, since history is rewritten and a log does not live for ever.
@@ -535,6 +551,25 @@ def count_now():
     save(DATA + "/now.json", new)
 
 
+def paid(now, made, s):
+    """What a commit of today cost, from what cost.py counted last. Without a sum that holds it only says why."""
+    kept, failed, today = read(DATA + "/cost.json"), read(DATA + "/cost.failed"), str(midnight(now))
+    out = {"until": kept["until"] if kept else 0, "hold": float(s["cost"]) if s.get("cost") else None}
+    if failed:
+        out["why"] = "counting failed: " + failed
+    elif not kept or kept["until"] < midnight(now):
+        out["why"] = "not counted yet"
+    elif kept["unknown"].get(today):
+        out["why"] = "no price for " + ", ".join(kept["unknown"][today])
+    elif kept["unread"]:
+        out["why"] = f"{kept['unread']} records not read"
+    if "why" in out or today not in kept.get("tokens", {}):
+        return {"why": "nothing used yet"} | out
+    n, tokens = sum(midnight(now) <= c[0] <= kept["until"] for c in made), kept["tokens"][today]
+    return out | {"usd": kept["today"][today], "commits": n, "each": round(kept["today"][today] / n, 2) if n else None, "tokens": round(sum(tokens) / n) if n else None,
+                  "cached": round(tokens[3] / sum(tokens[:4]), 3) if sum(tokens[:4]) else None}
+
+
 def spent(work, a, b):
     """How many sessions were at work from a to b, on average."""
     return sum(max(0, min(e, b) - max(s, a)) for _, s, e in work) / (b - a)
@@ -552,7 +587,9 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
     if made is None:
         out |= {"word": "Unknown", "why": why}
     else:
-        times = [c[0] for c in made]
+        # A finished day as it was kept, as in sums: its commits may be gone from git, or lie in a folder that is left out since.
+        kept = kept_day(yesterday)
+        times = sorted([c[0] for c in made if not (kept and yesterday <= c[0] < today)] + [c[0] for c in (kept or {}).get("commits", [])])
         n = lambda a, b: bisect.bisect_right(times, b) - bisect.bisect_right(times, a)  # after a, until b
         last, before, then = n(now - HOUR, now), n(now - 2 * HOUR, now - HOUR), n(now - DAY - HOUR, now - DAY)
         so_far = n(today - 1, now)
@@ -573,11 +610,16 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
             if since <= now and (left is None or now < left):
                 longest.setdefault(who, [who, since, kind])
         out["waits"] = list(longest.values())
+    own = [p for p in ls or [] if p["level"] in ("coordinator", "worker")]
+    who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
+    if ls is not None:  # of this very moment, where sessions is the average of the last 60 minutes
+        out["agents"] = {"now": sum(p["state"] == "working" for p in own), "rest": sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)}
     if work is None:
         return out | {"cause": "Unknown", "cause_lines": [silent]}
 
     out["sessions"], needed = round(spent(work, now - HOUR, now), 1), target / s["usual"]
     out["needed"] = round(full / s["usual"], 1)
+    out["average"] = round(spent(work, today, now), 1) if now > today else 0
     quarters = [*range(today, now + 1, 900), now]
     out["at_work"] = [round(spent(work, t - 900, t), 1) for t in quarters]
     if asked is not None:
@@ -594,19 +636,17 @@ def view(now, s, made, unread, done, why, work, errors, silent, asked, ls):
     elif last >= target:
         out |= {"cause": "Nothing", "cause_lines": [at_work]}
     elif out["sessions"] < needed:
-        out |= {"cause": "Too few sessions at work", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
+        out |= {"cause": "Too few agents in the last 60 min", "cause_lines": [f"{out['sessions']} in this hour, about {needed:.0f} needed"]}
     else:
         load = f"load {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores, " if ls else ""
         wrong = sum(now - HOUR < e <= now for e in errors)
         out |= {"cause": "Each session is slow", "cause_lines": [f"{out['each']} commits an hour each, usually {s['usual']}", f"{load}{wrong} {'error' if wrong == 1 else 'errors'} in this hour"]}
     # The same in one line
-    out["short"] = {"Nobody works": out["cause_lines"][0], "Too few sessions at work": f"{out['sessions']}, about {needed:.0f} needed", "Each session is slow": f"{out['each']} an hour, usually {s['usual']}",
-                    "Nothing": f"rest until {rest[1]:02}:00" if resting else f"{out['sessions']} sessions at work"}[out["cause"]]
+    out["short"] = {"Nobody works": out["cause_lines"][0], "Too few agents in the last 60 min": f"{out['sessions']} on average, about {needed:.0f} needed", "Each session is slow": f"{out['each']} an hour, usually {s['usual']}",
+                    "Nothing": f"rest until {rest[1]:02}:00" if resting else f"{out['sessions']} agents on average in the last 60 min"}[out["cause"]]
     if out["cause"] != "Nothing":
         if ls:
-            own = [p for p in ls if p["level"] in ("coordinator", "worker")]
-            who = {w[0] for w in out["waits"]} if "waits" in out else {p["pane"] for p in own if p["state"] == "blocked"}
-            asks, free = len(who), sum(p["state"] in ("idle", "done") and p["pane"] not in who for p in own)
+            asks, free = len(who), out["agents"]["rest"]
             out["cause_lines"].append(f"{asks} {'waits' if asks == 1 else 'wait'} for you, {free} {'has' if free == 1 else 'have'} no work")
         elif out.get("waits"):
             out["cause_lines"].append(f"{len(out['waits'])} waited for you")

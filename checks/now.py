@@ -63,7 +63,7 @@ def count(*args, **env):
     with open(BOX + "/gitconfig", "w") as f:
         f.write(f"[user]\n\temail = {ME}\n")
     with open(BOX + "/settings.conf", "w") as f:
-        f.write("# made up\ntarget = 240\nusual = 5\ncopies = carried aside\n")  # 10 an hour, so 2 sessions are needed
+        f.write("# made up\ntarget = 240\nusual = 5\ncopies = carried aside\nleft_out = attic\ncost = 0.80\n")  # 10 an hour, so 2 sessions are needed
     env = {**os.environ, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json",
            "GIT_CONFIG_GLOBAL": BOX + "/gitconfig", **env}
     r = subprocess.run([sys.executable, ROOT + "/count.py", *(args or ["--at", str(NOW)])], capture_output=True, text=True, env=env)
@@ -99,7 +99,7 @@ d = count()
 check("nobody works", (d["cause"], d["cause_lines"], d["short"]), ("Nobody works", ["since 14:40"], "since 14:40"))
 world(3, turns=busy(1))
 d = count()
-check("too few sessions", (d["cause"], d["cause_lines"]), ("Too few sessions at work", ["1.0 in this hour, about 2 needed"]))
+check("too few sessions", (d["cause"], d["cause_lines"]), ("Too few agents in the last 60 min", ["1.0 in this hour, about 2 needed"]))
 world(4, turns=busy(4), errors=[NOW - 60, NOW - 7200])
 d = count()
 check("enough sessions, each slow", (d["cause"], d["cause_lines"]), ("Each session is slow", ["1 commits an hour each, usually 5", "1 error in this hour"]))
@@ -368,6 +368,8 @@ check("counting prints nothing", count("live", METRICS_LS=BOX + "/ls.json"), Non
 with open(BOX + "/data/now.json") as f:
     d = json.load(f)
 check("who waits and who has no work", d["cause_lines"][-1], "1 waits for you, 1 has no work")
+check("how many work at this moment and how many rest, without the one that waits", d["agents"], {"now": 1, "rest": 1})
+check("without a count of the cost there is a reason and no number", (d["cost"].get("each"), d["cost"]["why"]), (None, "not counted yet"))
 check("who waits, the longest, once, and none that is closed", d["waits"], [["b", now - 90, "a permission"]])
 kept = sorted(os.listdir(BOX + "/data/days"))
 check("seven finished days are kept, and not today", (len(kept), time.strftime("%Y-%m-%d.json") in kept), (7, False))
@@ -405,6 +407,28 @@ for form, commits in ((2, [[begin + 60, "gone", False], [begin + 7200, "gone", T
     count("live", METRICS_LS=BOX + "/ls.json")
     with open(yesterday) as f, open(BOX + "/data/now.json") as n:
         check(f"a kept day of form {form} stays as it is, and its commits count", (f.read() == before, json.load(n)["sums"]["yesterday"][-1]), (True, 2))
+
+shutil.rmtree(BOX)
+# What is not on main yet, by project, and a folder with old work
+def branch(name, commits):
+    say = "".join(f"commit refs/heads/side\nauthor Me <{ME}> {at} +0000\ncommitter Me <{ME}> {at} +0000\ndata {len(t)}\n{t}\n" + ("from refs/heads/main^0\n" if not i else "") for i, (at, t) in enumerate(commits))
+    subprocess.run(["git", "-C", f"{BOX}/work/{name}", "fast-import", "--quiet"], input=say, text=True, check=True)
+
+
+world(4)
+repository("two", some(1, NOW, "feat: on main"))
+repository("alone", some(2, NOW, "feat: of its own"))
+for name in ("one", "two"):
+    subprocess.run(["git", "-C", f"{BOX}/work/{name}", "remote", "add", "origin", f"https://github.com/me/{name}.git"], check=True)
+branch("two", some(3, NOW, "feat: beside"))
+branch("one", some(1, NOW - 86400, "feat: of yesterday"))
+d = count()
+check("what is not on main stands by project, the most first, and says who has no repository at GitHub", d["not_on_main"], [["two", 3, True], ["alone", 2, False]])
+check("its sum is the strip's first less its second", sum(p[1] for p in d["not_on_main"]), d["sums"]["all"][-1] - d["sums"]["main"][-1])
+os.makedirs(BOX + "/work/attic"), os.rename(BOX + "/work/two", BOX + "/work/attic/two")
+repository("three", some(1, NOW, "feat: on main") + some(3, NOW, "feat: beside"))
+d = count()
+check("a folder that is left out gives its work no name", (sorted(p[0] for p in d["projects"]), d["last"]), (["alone", "one", "three"], 10))
 
 shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again

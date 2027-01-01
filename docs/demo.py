@@ -86,7 +86,7 @@ for i in range(29, -1, -1):
     n, each = sum(midnight(i) <= at < midnight(i) + 86400 and at <= NOW for commits in made.values() for at, _ in commits), fall.uniform(0.5, 1.4)
     moments = [t for t in range(midnight(i) + 3600, midnight(i) + 86400, 7200) if t <= NOW]
     files[f"claude/made-up/{i}.jsonl"] = "".join(json.dumps({"type": "assistant", "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)), "message": {
-        "id": f"{i}-{t}", "model": "claude-opus-5-6", "usage": {"output_tokens": round(n * each / len(moments) / 20e-6)}}}) + "\n" for t in moments)
+        "id": f"{i}-{t}", "model": "claude-opus-5-6", "usage": {k: round(n * each * part / len(moments) / dollars) for k, part, dollars in (("cache_read_input_tokens", .3, .2e-6), ("input_tokens", .16, 4e-6), ("output_tokens", .54, 20e-6))}}}) + "\n" for t in moments)
 names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
          "METRICS_WAITS": BOX + "/waits.json", "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
 utc = lambda ago: time.strftime("%Y-%m-%d %H:%M", time.gmtime(NOW - ago * 60))

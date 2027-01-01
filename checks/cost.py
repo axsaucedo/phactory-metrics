@@ -134,6 +134,21 @@ with open(BOX + "/alone/data/cost.lock", "w") as lock:
     check("two do not count at once", usd(alone(again=True, b=answer("b", at(0), out=M))), 20.0)
 check("and the next one does", usd(alone(again=True)), 40.0)
 
+# What the gauge gets: dollars, tokens and the share of the cache for each commit until the count, or a reason.
+sys.path.insert(0, ROOT)
+os.environ["METRICS_DATA"] = BOX + "/alone/data"
+import count
+made, gauge = [(at(0) + i, "one", False) for i in range(4)] + [(NOW - 1, "one", False)], lambda **more: count.paid(NOW, made, {"cost": "0.80", **more})
+alone(at(0, 13), a=answer("a", at(0), new=M, read=3 * M, out=M))
+check("a commit of today costs what was used until the count, by those made until then", {k: v for k, v in gauge().items()}, {"until": at(0, 13), "hold": .8, "usd": 24.6, "commits": 4, "each": 6.15, "tokens": 5 * M // 4, "cached": .75})
+check("without a line in the settings there is none", gauge(cost=None)["hold"], None)
+alone(a=answer("a", at(0), out=M) + answer("b", at(0), "claude-next-9", out=M))
+check("a model without a price leaves no number", (gauge().get("each"), gauge()["why"]), (None, "no price for claude-next-9"))
+alone(midnight(0) - 60, a=answer("a", at(1), out=M))
+check("nor does a count of yesterday", (gauge().get("each"), gauge()["why"]), (None, "not counted yet"))
+alone(a=answer("a", at(1), out=M))
+check("a day on which nothing was used says so", (gauge().get("each"), gauge()["why"]), (None, "nothing used yet"))
+
 # The report: 50 commits yesterday, 100 today, 50 on the day with the unknown model, 49 four days ago.
 subprocess.run(["git", "init", "-q", "-b", "main", BOX + "/work/one"], check=True)
 say = "".join(f"commit refs/heads/main\nauthor Me <me@example.test> {t} +0000\ncommitter Me <me@example.test> {t} +0000\ndata {len(s)}\n{s}\n"

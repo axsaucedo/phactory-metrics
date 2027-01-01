@@ -27,7 +27,7 @@ def read_days(now):
     # Counted here: today, and once each day that is not kept yet.
     s, first = count.settings(), min([today, *missing])
     span = KEPT + 8 if first < today - 7 * count.DAY else 8
-    made, unread, _ = count.commits(now, first - count.HOUR, now, span)
+    made, unread, *_ = count.commits(now, first - count.HOUR, now, span)
     ls, rows = count.sessions_now(), count.waited()
     try:
         work, _ = count.turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None, first - count.DAY)

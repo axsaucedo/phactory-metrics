@@ -79,10 +79,11 @@ def add(kept, now):
                     kept["open"][i] = [int(at), model, tokens]
     # What could not be read is read the next time, from where it was.
     files |= {p: at for p, at in kept["files"].items() if any(p == u or p.startswith(u + "/") for u in unread)}
-    sums, unknown = {}, {}
+    sums, unknown, used = {}, {}, {}
     for at, model, tokens in kept["open"].values():
         if at > now or day(at) in kept["days"]:  # written while the records were read, so it counts the next time. Or counted already
             continue
+        used[day(at)] = [a + b for a, b in zip(used.get(day(at), [0] * 5), tokens)]
         usd = price(model, tokens)
         if usd is None:
             unknown.setdefault(day(at), set()).add(model)
@@ -93,7 +94,7 @@ def add(kept, now):
     days = {d: round(v, 2) for d, v in sums.items() if now > end(d) + count.HOUR and d not in unknown and not unread} | kept["days"]
     # An answer over midnight has lines on both days, and a copy of it may come later. So its id is kept until the next day is finished too.
     done = lambda d: d in days and str(end(d)) in days or int(d) < first
-    return {"form": FORM, "until": now, "files": files, "days": days, "today": {d: round(v, 2) for d, v in sums.items() if d not in days},
+    return {"form": FORM, "until": now, "files": files, "days": days, "today": {d: round(v, 2) for d, v in sums.items() if d not in days}, "tokens": {d: v for d, v in used.items() if d not in days},
             "unknown": {d: sorted(v) for d, v in unknown.items()}, "unread": len(unread), "open": {i: a for i, a in kept["open"].items() if not done(day(a[0]))}}
 
 
