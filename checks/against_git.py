@@ -85,7 +85,7 @@ def made_up():
                        "waits.json": '{"open": [], "past": []}'}.items():
         with open(f"{BOX}/{name}", "w") as f:
             f.write(text)
-    os.environ.update({"METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"})
+    os.environ.update({"METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf", "METRICS_WAITS": BOX + "/waits.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"})
     return noon + 3 * h
 
 

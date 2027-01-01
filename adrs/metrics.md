@@ -56,11 +56,20 @@ When a commit came to main is read from the merges in its history. `checks/again
 
 **Not taken:** two panes. They need two programs that stay, and a window that is high enough for both.
 
+## 6. The cost of a commit is counted in the background
+
+The week and the month show what each commit cost above the commits a day, with a line at the cost to hold. It is 1 number in dollars at list price, since a token read from the cache costs a hundredth of one that is written.
+
+Claude Code's records hold many gigabytes, so `cost.py` reads each only from where it stopped. The report starts it and doesn't wait: it shows what is there, and the open screen draws the new numbers a minute later. The first time takes minutes, and the chart says so.
+
+**Not taken:** all tokens in 1 sum. Nearly all of them are read from the cache, so the cheapest kind would hide the others. Nor counting in each round of `count.py`, since nobody looks at the week all day.
+
 ## How it is verified
 
 - **Made-up hours with known commits and sessions** give the right word and the right cause, one for each row of both tables, for a rest and for a changed target.
 - **Made-up days add up** to their week and month.
 - **An earlier hour** is the same as a count for that very second.
+- **Made-up records with known answers** give each day its cost, also where an answer stands in several records or a line is half written.
 - **A source that cannot be read** is named, and the word is then "Unknown", never "Stopped".
 - **A count that fails** leaves the last good numbers. They are marked as old, with their time and the reason.
 - **The keys** are played for real, in a ph of its own.

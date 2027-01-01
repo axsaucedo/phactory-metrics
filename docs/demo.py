@@ -8,7 +8,7 @@ import json, os, random, shlex, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX, NOW, DAYS = ROOT + "/tmp/demo", int(time.mktime((2026, 3, 11, 14, 40, 0, 0, 0, -1))), 38
-if os.path.exists(BOX + "/env"):
+if os.path.exists(BOX + "/env") and "METRICS_CLAUDE" in open(BOX + "/env").read():  # one of an earlier version has no records of its own
     sys.exit()
 dice = random.Random(7)
 midnight = lambda i: int(time.mktime((2026, 3, 11 - i, 0, 0, 0, 0, 0, -1)))
@@ -75,12 +75,19 @@ waits = [wait("harbour", 96, "needs"), wait("tide-table", 41, "needs"), wait("fo
 past = [{"pane": who, "since": midnight(i) + a, "left": midnight(i) + a + dice.randrange(120, 5400), "kind": "needs", "group": "holds"}
         for i in range(DAYS - 9) for a in (dice.randrange(28800, 43200) for _ in range(9)) for who in [dice.choice(SESSIONS)[0]]]
 at_work = {who for who, _ in SESSIONS if [r["state"] for t, r in sorted(log, key=lambda r: r[0]) if r.get("pane") == who][-1:] == ["working"]}
-files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\n",
+files = {"gitconfig": "[user]\n\temail = me@example.test\n", "settings.conf": "target = 3600\nusual = 16\ncost = 0.80\n",
          "ph/log.jsonl": "".join(json.dumps({"t": t * 1000, **r}) + "\n" for t, r in sorted(log, key=lambda r: r[0])),
          "waits.json": json.dumps({"open": waits, "past": past}),
          "ls.json": json.dumps([{"pane": who, "level": "coordinator" if who == p else "worker", "parent": "phantom" if who == p else p, "project": f"{BOX}/work/{p}",
                                  "state": "working" if who in at_work else "idle"} for who, p in SESSIONS])}
-names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
+# What Claude Code used, one answer every two hours, so that a commit costs between half a dollar and a dollar and a half.
+fall = random.Random(3)
+for i in range(29, -1, -1):
+    n, each = sum(midnight(i) <= at < midnight(i) + 86400 and at <= NOW for commits in made.values() for at, _ in commits), fall.uniform(0.5, 1.4)
+    moments = [t for t in range(midnight(i) + 3600, midnight(i) + 86400, 7200) if t <= NOW]
+    files[f"claude/made-up/{i}.jsonl"] = "".join(json.dumps({"type": "assistant", "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)), "message": {
+        "id": f"{i}-{t}", "model": "claude-opus-5-6", "usage": {"output_tokens": round(n * each / len(moments) / 20e-6)}}}) + "\n" for t in moments)
+names = {"METRICS_NOW": NOW, "METRICS_WORK": BOX + "/work", "METRICS_PH": BOX + "/ph", "METRICS_CLAUDE": BOX + "/claude", "METRICS_DATA": BOX + "/data", "METRICS_SETTINGS": BOX + "/settings.conf",
          "METRICS_WAITS": BOX + "/waits.json", "METRICS_LS": BOX + "/ls.json", "GIT_CONFIG_GLOBAL": BOX + "/gitconfig"}
 utc = lambda ago: time.strftime("%Y-%m-%d %H:%M", time.gmtime(NOW - ago * 60))
 plan = [("aa1", "harbour", "harbour", "going", 240, 50, "going"), ("aa2", "tide-table", "tide-table", "going", 30, 300, "going"), ("aa3", "foghorn", "", "next", 180, None, ""),
@@ -88,7 +95,9 @@ plan = [("aa1", "harbour", "harbour", "going", 240, 50, "going"), ("aa2", "tide-
 for id_, project, session, state, guess, ago, said in plan:
     files[f"ph/phantom/work/{id_}.md"] = f"id: {id_}\ntitle: Made up\nproject: {project}\nstate: {state}\nsession: {session}\nguess: {guess or ''}\nstarted: {utc(ago) if ago else ''}\nended: {utc(60) if state == 'done' else ''}\n\n## Pieces, each with its check\n\n## Reports\n\n" + (f"- {utc(70 if state == 'done' else 20)} {said}: made up\n" if said else "")
 files["env"] = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in names.items())
-os.makedirs(f"{BOX}/ph/phantom/work", exist_ok=True)
+for d in ("ph/phantom/work", "claude/made-up"):
+    os.makedirs(f"{BOX}/{d}", exist_ok=True)
 for name, text in files.items():
     with open(f"{BOX}/{name}", "w") as f:
         f.write(text)
+subprocess.run([sys.executable, ROOT + "/cost.py"], env={**os.environ, **{k: str(v) for k, v in names.items()}}, check=True)

@@ -8,7 +8,7 @@
 Each finished day is read from data/days. What is missing there is counted once, which takes some seconds.
 """
 import collections, json, os, shutil, statistics, subprocess, sys, time
-import count
+import count, cost
 
 # From CHARTS, or on the PATH, or built in a folder beside this one.
 CHARTS = os.environ.get("CHARTS") or shutil.which("charts") or next((c for c in (f"{count.BESIDE}/{d}/target/release/charts" for d in ("phantom-charts", "terminal-charts")) if os.path.exists(c)), "https://github.com/axsaucedo/phantom-charts, in a folder beside this one")
@@ -60,6 +60,32 @@ def by_project(days):
     for d in days:
         h.update(d["hours"] or {})
     return n, h
+
+
+def cost_of(days, now):
+    """The chart of what each commit cost, day by day, or None where Claude Code keeps no records. Counted in the background, so what is there is shown at once."""
+    if not os.path.isdir(cost.RECORDS):
+        return None
+    kept = count.read(cost.KEPT)
+    if not kept or kept.get("form") != cost.FORM:
+        kept = None
+    if not kept or not 0 <= now - kept["until"] < 120:
+        subprocess.Popen([sys.executable, count.HERE + "/cost.py"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    today, values = count.midnight(now), []
+    for d in days:
+        at = count.midnight(d["commits"][0][0]) if d["commits"] else None
+        whole, part = (kept["days"].get(str(at)), kept["today"].get(str(at))) if kept and at else (None, None)
+        usd = whole or (part if at == today or kept and at and kept["until"] >= at + count.DAY else None)
+        # So many commits at least, or a day of few commits and much talk would press all others to the ground.
+        n = sum(c[0] <= kept["until"] for c in d["commits"]) if kept else 0
+        # A sum that is too low is no number: a model without a price, or a record that could not be read and may belong to any day that is still open.
+        known = whole or kept and str(at) not in kept["unknown"] and not kept["unread"]
+        values.append(round(usd / n, 2) if usd and n >= 50 and known else None)
+    unknown = sorted({m for v in kept["unknown"].values() for m in v}) if kept else []
+    failed = count.read(cost.FAILED)
+    note = "counting failed" if failed else "counting, takes some minutes" if not kept else f"no price for {', '.join(unknown)}" if unknown else f"{kept['unread']} records not read" if kept["unread"] else time.strftime("counted until %-d %b, %H:%M", time.localtime(kept["until"])) if now - kept["until"] > 900 else "Claude's list price, no Copilot"
+    hold = count.settings().get("cost")
+    return {"kind": "bars", "title": "Cost for each commit, USD", "colour": "amber", "unit": "USD", "values": values, "note": note} | ({"target": float(hold), "target_name": f"hold {hold}"} if hold else {})
 
 
 def page(kind, back, now, wide=False, roomy=True):
@@ -131,9 +157,11 @@ def page(kind, back, now, wide=False, roomy=True):
         ("From a commit to main", half(main), f"{half_of}{len(main):,}"),
         ("Fixes", f"{fixed / made:.0%}" if made else "-", f"{fixed:,} of {made:,}"),
         ("A question waited", half(asked), f"{half_of}{len(asked)}"))]
+    paid = cost_of(these, now) if kind != "day" else None
+    bars = [paid | marks, bars] if paid else [bars]
     # Two columns are filled in this order, and the line can grow where the rows cannot.
-    charts = [large, bars, projects, line, *numbers] if wide else [large, bars, line, projects, *numbers]
-    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else "", "charts": charts}
+    charts = [large, *bars, projects, line, *numbers] if wide else [large, *bars, line, projects, *numbers]
+    return {"title": note[0].upper() + note[1:], "note": "not read: " + ", ".join(unread) if unread else count.read(cost.FAILED) or "" if paid else "", "charts": charts}
 
 
 if __name__ == "__main__":
