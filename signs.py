@@ -14,7 +14,7 @@ Of a hold-up, which is sign 5 or 7, you hear too, by a notification of the Mac.
 5. Over 10 runs wait in ph heavy, or one of a piece at the places 1 to 10 has waited over 20 minutes.
 6. The processor was full, with less than 10 % idle, at each look for 5 minutes while several runs of ph heavy went.
 
-7. The guard of phtop holds runs back, with its reason. Only if macOS says that memory is critical and 30% or less is available, it names a browser that
+7. The guard of phtop holds runs back, with its reason. Only if that is macOS saying that memory is critical, and 30% or less is available, it names a browser that
    uses 1 GB or more, since to close that can help then.
 
 Signs 4 to 7 come in one line, and below it stand the numbers to judge by how many runs may go side by side. Signs 4 to 6 need a ph with ph heavy
@@ -95,11 +95,11 @@ def memory(free):
     if not n:
         return ""
     large, critical = last.get("system") or 0, last.get("pressure", 1) >= 4
-    why = "macOS says that memory is critically short" if critical else f"a system program uses {large:.0f} GB" if large >= LARGE else "memory was short a moment ago"
+    why = f"a system program uses {large:.0f} GB" if large >= LARGE else "macOS says that memory is critically short" if critical else "memory was short a moment ago"
     words = f"phtop holds {n} {'run' if n == 1 else 'runs'} back, since {why}." + ("" if free is None else f" {free:.0f}% of the memory is available.")
     use = {BROWSERS[k[4:].lower()]: r["mb"] / 1024 for k, r in last["rows"].items() if k.startswith("app:") and k[4:].lower() in BROWSERS}
     most = max(use, key=use.get, default=None)
-    helps = critical and free is not None and free <= 30 and most and use[most] >= 1
+    helps = critical and large < LARGE and free is not None and free <= 30 and most and use[most] >= 1
     return words + (f" {most} uses {use[most]:.0f} GB{CLOSE}" if helps else "")
 
 

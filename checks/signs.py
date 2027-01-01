@@ -141,7 +141,7 @@ says = lambda free, **more: noted([at(0, guard(firefox=8.2, **more), heavy(free=
 check("the real one of 1 January, 13:50: no advice with 66% available, and no sound", says(66, held=4, pressure=1, system=None), "4 runs back, since memory was short a moment ago. 66% of the memory is available.")
 check("  nor while macOS says critical", "close" in says(31), False)
 check("  but with 30% there is", says(30).endswith(close + " Glass"), True)
-check("a system program that holds the memory is the reason, and no browser helps against it", says(12, held=1, pressure=1, system=30.4), "1 run back, since a system program uses 30 GB. 12% of the memory is available.")
+check("a system program that holds the memory is the reason, and no browser helps against it, also while macOS says critical", [says(12, held=1, pressure=p, system=30.4) for p in (1, 4)], ["1 run back, since a system program uses 30 GB. 12% of the memory is available."] * 2)
 check("where nobody knows what is available there is no advice", says(None), "8 runs back, since macOS says that memory is critically short.")
 
 EMPTY = guard(held=0, firefox=8.2)
