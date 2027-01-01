@@ -50,6 +50,20 @@ for w, h in ((608, 231), (1040, 231), (608, 66), (1040, 66), (997, 217), (300, 1
     off = [p for p in done if not any(at(p["x"], y)[3] > 120 and at(p["x"], y)[2] > 150 for y in range(max(0, int(p["y"]) - 2), min(h, int(p["y"]) + 3)))]
     check("  and each lies on the curve that is drawn", len(off), 0)
 
+# What a commit cost is counted for the screen alone. A stand-in for python3 writes down what is started.
+os.makedirs(BOX + "/bin")
+with open(BOX + "/bin/python3", "w") as f:
+    f.write(f'#!/bin/sh\necho "$*" >> "{BOX}/started"\nexec "{sys.executable}" "$@"\n')
+os.chmod(BOX + "/bin/python3", 0o755)
+with open(BOX + "/data/now.json", "w") as f:
+    json.dump({**now, "at": int(time.time()), "cost": {"until": time.time() - 900}}, f)
+real = {k: v for k, v in env.items() if k != "METRICS_NOW"}  # made-up numbers never start one
+subprocess.run([ROOT + "/now", "strip", "608", "231", BOX + "/real"], env={**real, "PATH": BOX + "/bin:" + os.environ["PATH"]}, check=True)
+started = open(BOX + "/started").read() if os.path.exists(BOX + "/started") else ""
+check("the strip starts no count of the cost", ("strip.py" in started, "cost.py" in started), (True, False))
+with open(BOX + "/data/now.json", "w") as f:
+    json.dump(now, f)
+
 # The day adding up stands on the right where there is room for both, and only there.
 sums, whole = now["sums"], lambda d: [p for p in d["points"] if p["words"][0].startswith("The day until")]
 for w, h, there in ((1040, 231, True), (1792, 231, True), (608, 231, False), (1040, 66, False)):

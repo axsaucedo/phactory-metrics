@@ -65,9 +65,11 @@ RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(
 RUN_lint = $(MAKE) lint
 RUN_look = out=$$($(MAKE) look 2>&1) && echo "$$out" && ! echo "$$out" | grep -qi "^wrong"
 
+# Inside a run of ph heavy, what judges time waits until nothing else runs on this Mac. Anywhere else it just runs.
+BY_ITSELF := $(if $(HEAVY_HELD),env HEAVY_SUITE=1 ph heavy)
 test-all:
 	@$(REAL) rm -rf "$(RESULTS)" && mkdir -p "$(RESULTS)" && docs/demo.py; \
-	$(if $(SIDE),$(MAKE) -s -j $(JOBS) $(SIDE:%=part-%);) $(if $(TIMED),$(MAKE) -s -j 1 $(TIMED:%=part-%);) \
+	$(if $(SIDE),$(MAKE) -s -j $(JOBS) $(SIDE:%=part-%);) $(if $(TIMED),$(BY_ITSELF) $(MAKE) -s -j 1 $(TIMED:%=part-%);) \
 	good=0 bad=0 none=0 worst=0; \
 	for p in $(SIDE) $(TIMED); do code=$$(cat "$(RESULTS)/$$p.code" 2>/dev/null); \
 	  case $$code in 0) good=$$((good + 1));; "") none=$$((none + 1)); echo "$$p did not run";; *) bad=$$((bad + 1)); [ $$code -gt $$worst ] && worst=$$code;; esac; done; \

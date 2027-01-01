@@ -431,6 +431,7 @@ d = count()
 check("a folder that is left out gives its work no name", (sorted(p[0] for p in d["projects"]), d["last"]), (["alone", "one", "three"], 10))
 shutil.rmtree(BOX + "/work/attic"), os.rename(BOX + "/work/alone", BOX + "/work/attic")
 check("and a repository can be left out by its own name", sorted(p[0] for p in count()["projects"]), ["one", "three"])
+check("the same with a slash at the end of the folder of all of them", sorted(p[0] for p in count("--at", str(NOW), METRICS_WORK=BOX + "/work/")["projects"]), ["one", "three"])
 inside = BOX + "/attic"
 os.rename(BOX + "/work", inside)
 check("a folder of that name above all of them leaves only that one out", count("--at", str(NOW), METRICS_WORK=inside)["last"], 8)
