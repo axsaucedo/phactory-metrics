@@ -47,6 +47,12 @@ The pointer shows the numbers of what is under it: a moment of the two charts, a
 
 In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew when the numbers are older than four minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
 
+## Signs that something holds the work up
+
+`./signs.py` looks once and tells the session `phantom` of ph when runs wait though the Mac has room, too many of them wait or for too long, the processor is full, no piece was finished in 3 hours, a session stands at a question, or Copilot is idle. It asks no model and says nothing without a sign. The start of the file has the limits. `./signs.py show` prints what it sees and tells nobody, and `./signs.py rests 8` keeps it quiet about an idle Copilot for 8 hours. For that sign the settings need a line `credits = COMMAND`, and the command prints `left` and a number.
+
+To look every 5 minutes: `ph auto add signs --when '*/5 * * * *' --cmd "$PWD/signs.py"`.
+
 ## What it reads, and what not
 
 Of commits the time, the address and the title. Of sessions only times, states and names, never what was said. Nothing leaves your Mac. What was counted stands in `data/`, which git ignores.
@@ -70,6 +76,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 - `checks/cost.py`: 47 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
 - `checks/report.py`: 28 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 55 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. One is of the head of the screen in 20 widths.
+- `checks/signs.py`: 30 checks. It makes up each sign of `signs.py` and looks what is told, and that nothing is told without one.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 

@@ -14,7 +14,7 @@ session = lambda pane, program="claude", state="working", **more: {"pane": pane,
 piece = lambda place, who, state="going", ended=0: {"id": f"x{place}", "place": place, "session": who, "state": state, "proof": "a test" if ended else "", "ended": utc(ended) if ended else ""}
 run = lambda pane, ago, state="waits", what="make test-all": {"what": what, "folder": "/made/up/lighthouse", "pane": pane, "state": state, "asked": NOW - ago}
 FINE = {"ls": [session("phantom", phantom=True), session("harbour"), session("tide", "copilot"), session("p9", "zsh", "working", parent="harbour")],
-        "work": [piece(1, "harbour"), piece(12, "tide"), piece(None, "old", "done", NOW - HOUR)], "heavy": [run("harbour", 5 * MIN), run("tide", 50 * MIN)], "credits": "used 5 left 1000 overage 0", "idle": "CPU usage: 60% user, 20% sys, 20.0% idle"}
+        "work": [piece(1, "harbour"), piece(12, "tide"), piece(None, "old", "done", NOW - HOUR)], "heavy": [run("harbour", 5 * MIN), run("tide", 50 * MIN)], "credits": "used 5 left 1000 overage 0", "idle": "CPU usage: 60% user, 20% sys, 20.0% idle", "load": "{ 21.60 18.00 9.00 }", "memory": "System-wide memory free percentage: 42%"}
 
 
 def told(steps, seen=None, stop=0, send=False, rests=0):
@@ -31,7 +31,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0):
                 json.dump({"at": NOW - 5 * MIN, "seen": seen}, f)
         for after, other in steps:
             for name, what in (FINE | other).items():
-                with open(f"{box}/{name}" + ("" if name in ("credits", "idle") else ".json"), "w") as f:
+                with open(f"{box}/{name}" + ("" if name in ("credits", "idle", "load", "memory") else ".json"), "w") as f:
                     f.write(what if isinstance(what, str) else json.dumps(what))
             with open(box + "/now", "w") as f:
                 f.write(str(NOW + after))
@@ -43,7 +43,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0):
                 with open(box + "/signs.log") as f:
                     out.append(f.read().strip())
             else:
-                out.append(open(box + "/heard").read().strip().removeprefix("Trial, all made up. Sign: ") if os.path.exists(box + "/heard") else "")
+                out.append(open(box + "/heard").read().strip().removeprefix("Trial, all made up. From phactory-metrics: ") if os.path.exists(box + "/heard") else "")
         return out
     finally:
         shutil.rmtree(box)
@@ -58,13 +58,15 @@ def check(what, got, want):
 no_copilot = [p for p in FINE["ls"] if p["program"] != "copilot"]
 asks = lambda *who: {"ls": FINE["ls"] + [session(w, state="blocked", waiting_since=t, kind=k) for w, t, k in who]}
 old_work = {"work": FINE["work"][:2] + [piece(None, "old", "done", NOW - 5 * HOUR)]}
+GO = [run("harbour", 9 * MIN, "runs"), run("tide", 9 * MIN, "runs")]
 ONE = {  # each sign: what is made up, since when, and what is told
     "Copilot idle": ({"ls": no_copilot}, {"copilot": NOW - 12 * MIN}, "No Copilot session has worked for 12 min, and 1,000 credits are left."),
     "no piece in 3 hours": (old_work, {"finished": NOW - 4 * HOUR}, "No piece was finished with proof in 3 hours, and sessions worked all the time. The last one was 5 h 00 ago."),
     "a question": (asks(("kite", NOW - 16 * MIN, "permission")), {}, "At a question for over 15 minutes: kite (a permission, 16 min)."),
-    "the Mac idle": ({"idle": "CPU usage: 5% user, 5% sys, 90.0% idle"}, {"mac": NOW - 6 * MIN}, "90% of the Mac is idle, and 2 runs wait in ph heavy."),
+    "the Mac idle": ({"idle": "CPU usage: 5% user, 5% sys, 90.0% idle"}, {"mac": NOW - 6 * MIN}, "Runs wait though the Mac has room.\nRuns: 0 go, 2 wait, the oldest 50 min. Load 22, processor 90% idle, memory 42% available."),
+    "the processor full": ({"heavy": FINE["heavy"] + GO, "idle": "3.0% idle"}, {"full": NOW - 6 * MIN}, "The processor has been full for 6 min while 2 runs go.\nRuns: 2 go, 2 wait, the oldest 50 min. Load 22, processor 3% idle, memory 42% available."),
     "the line": ({"heavy": [run("tide", i * MIN) for i in range(1, 11)] + [run("p9", 25 * MIN, what="make lint")]}, {},
-                 "11 runs wait in ph heavy, and place 1 of the work waits 25 min for its run. The oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min."),
+                 "11 runs wait in ph heavy, and place 1 of the work waits 25 min for its run. The oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min.\nRuns: 0 go, 11 wait, the oldest 25 min. Load 22, processor 20% idle, memory 42% available."),
 }
 if real:
     for name, (other, seen, _) in ONE.items():
@@ -82,6 +84,10 @@ check("what runs doesn't wait", told([(0, {"heavy": [run("tide", 50 * MIN, "runs
 KITE, FREE = ONE["a question"][0], {"heavy": []}
 fresh = lambda i, *parts: (i * 10 * MIN, FREE | {"work": FINE["work"][:2] + [piece(None, "old", "done", NOW + i * 10 * MIN)]} | {k: v for p in parts for k, v in p.items()})
 spoke = lambda steps, **more: [i for i, t in enumerate(told(steps, {}, **more)) if t]
+check("1 run that fills the processor is no sign", told([(0, {"heavy": GO[:1], "idle": "3.0% idle"})], {"full": NOW - HOUR})[0], "")
+check("  and a full one for a moment neither", told([(0, {"heavy": GO, "idle": "3.0% idle"})], {})[0], "")
+check("numbers of the Mac that can't be read hide no sign", told([(0, {**ONE["the line"][0], "memory": ""})], {})[0].split("\n")[1], "The numbers of the Mac can't be read.")
+check("a sign of the runs that was told already brings no numbers to another", told([(0, ONE["the line"][0]), (5 * MIN, {**ONE["the line"][0], **KITE})], {})[1], "At a question for over 15 minutes: kite (a permission, 21 min).")
 check("a sign that stands for 5 hours is told once", spoke([fresh(i, KITE) for i in range(30)]), [0])
 check("one that comes and goes is told once an hour", spoke([fresh(i, KITE if i % 2 == 0 else {}) for i in range(20)]), [0, 6, 12, 18])
 check("one that came back within the hour is told when the hour is over", spoke([fresh(i, {} if i == 1 else KITE) for i in range(20)]), [0, 6])
@@ -96,5 +102,5 @@ check("one that the phantom didn't get is told at the next look", [bool(t) for t
 check("a source that doesn't answer hides no other sign", told([(0, {"heavy": "no json", "work": "", **ONE["a question"][0]})], {})[0], ONE["a question"][2])
 check("after a gap nothing is taken for having lasted", told([(HOUR, {"ls": no_copilot, "heavy": []})], {"copilot": NOW - HOUR})[0], "")
 everything = told([(0, {"ls": no_copilot + asks(*((f"kite-{i}", NOW - HOUR, "needs") for i in range(6)))["ls"][4:], **old_work, **{k: ONE[n][0][k] for n, k in (("the Mac idle", "idle"), ("the line", "heavy"))}})], {"copilot": NOW - HOUR, "finished": NOW - 4 * HOUR, "mac": NOW - HOUR})[0]
-check("all 5 at once are 5 lines", len(everything.split("\n")), 5)
+check("all that can come at once is 5 lines", len(everything.split("\n")), 5)
 sys.exit(failed > 0)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Looks for 5 signs that something holds the work up, and wakes the phantom of ph by ph tell only for those. No model, and no message without a sign.
+"""Looks for 6 signs that something holds the work up, and wakes the phantom of ph by ph tell only for those. No model, and no message without a sign.
 
   signs.py              look once, and tell what is new. A timer calls it every 5 minutes
   signs.py show         look once and print it, and tell and keep nothing
@@ -10,15 +10,20 @@
 3. A session has stood at a question for 15 minutes.
 4. The Mac has been idle by half or more for 5 minutes, and runs wait in ph heavy.
 5. Over 10 runs wait in ph heavy, or one of a piece at the places 1 to 10 has waited over 20 minutes.
+6. The processor has been full, with less than 10 % idle, for 5 minutes while several runs of ph heavy go.
+
+Signs 4 to 6 come in one line, and below it stand the numbers to judge by how many runs may go side by side. Full memory is no sign here: the guard
+of phtop tells it.
 
 All that is new at one look is one message. A sign is told once until it is over, and one that comes back is told at most once an hour. What was seen and
 told is in data/signs.json. A source that doesn't answer gives no sign, and data/signs.log names it. For a check SIGNS_FROM is a folder with made-up
-answers: ls.json, work.json, heavy.json, credits, idle and now.
+answers: ls.json, work.json, heavy.json, credits, idle, load, memory and now.
 """
 import calendar, json, os, re, subprocess, sys, time
 import count
 
 MIN, HOUR = 60, 3600
+OF_RUNS = {"mac", "line", "full"}
 MADE_UP = os.environ.get("SIGNS_FROM")
 BOX = MADE_UP or count.DATA
 
@@ -44,16 +49,24 @@ def ask(name, *command, limit=20):
     return r.stdout
 
 
-def waiting_runs():
-    """The runs that wait in ph heavy, the oldest first. An older ph would take --list for a command and put it into the line, so its help is asked first."""
+def open_runs():
+    """The runs in ph heavy that go or wait, the oldest first. An older ph would take --list for a command and put it into the line, so its help is asked first."""
     if not MADE_UP and "--list" not in ask("help", "ph", "help", "heavy"):
         raise OSError("this ph has no ph heavy --list yet")
-    return sorted((r for r in json.loads(ask("heavy.json", "ph", "heavy", "--list", "--json")) if r["state"] == "waits"), key=lambda r: r["asked"])
+    return sorted((r for r in json.loads(ask("heavy.json", "ph", "heavy", "--list", "--json")) if r["state"] in ("runs", "waits")), key=lambda r: r["asked"])
 
 
 def idle():
     """How much of the processor is idle over 2 seconds, in percent."""
     return float(re.findall(r"([\d.]+)% idle", ask("idle", "top", "-l", "2", "-s", "2", "-n", "0"))[-1])
+
+
+def numbers(go, runs, free):
+    """What the phantom needs to say how many runs may go side by side."""
+    load = re.findall(r"[\d.]+", ask("load", "sysctl", "-n", "vm.loadavg"))[0]
+    memory = re.search(r"(\d+)%", ask("memory", "memory_pressure", "-Q"))[1]
+    oldest = f", the oldest {long(now - runs[0]['asked'])}" if runs else ""
+    return f"Runs: {len(go)} go, {len(runs)} wait{oldest}. Load {float(load):.0f}, processor {free:.0f}% idle, memory {memory}% available."
 
 
 def long(seconds):
@@ -82,7 +95,9 @@ def look(seen, rests):
 
     sessions = part("sessions", lambda: [p for p in json.loads(ask("ls.json", "ph", "ls", "--json")) if not p.get("phantom") and p["pane"] != "phantom"])
     work = part("work", lambda: json.loads(ask("work.json", "ph", "work", "ls", "--json")))
-    runs = part("runs", waiting_runs)
+    both = part("runs", open_runs)
+    runs, go = ([r for r in both or [] if r["state"] == s] for s in ("waits", "runs"))
+    free = part("idle", idle) if runs or len(go) > 1 else 100
 
     command = count.settings().get("credits", "") or MADE_UP
 
@@ -108,9 +123,13 @@ def look(seen, rests):
             signs["questions " + who] = f"{who} ({what}, {long(t)})"
 
     def mac():
-        free = idle() if runs else 0
         if since("mac", bool(runs) and free >= 50) >= 5 * MIN:
-            signs["mac"] = f"{free:.0f}% of the Mac is idle, and {len(runs)} {'run waits' if len(runs) == 1 else 'runs wait'} in ph heavy."
+            signs["mac"] = f"{'A run waits' if len(runs) == 1 else 'Runs wait'} though the Mac has room."
+
+    def full():
+        full_for = since("full", len(go) > 1 and free < 10)
+        if full_for >= 5 * MIN:
+            signs["full"] = f"The processor has been full for {long(full_for)} while {len(go)} runs go."
 
     def line():
         places = {p["session"]: p["place"] for p in sorted((p for p in work if p["session"] and p.get("place") and p["state"] == "going"), key=lambda p: -p["place"])}
@@ -135,19 +154,23 @@ def look(seen, rests):
             part("copilot", copilot)
     if sessions is not None and work is not None:
         part("finished", finished)
-    if runs is not None:
-        part("mac", mac)
-    if None not in (sessions, work, runs):
+    if None not in (both, free):
+        part("mac", mac), part("full", full)
+    if None not in (sessions, work, both):
         part("line", line)
+    if signs.keys() & OF_RUNS:
+        signs["numbers"] = part("numbers", lambda: numbers(go, runs, free if free is not None else idle())) or "The numbers of the Mac can't be read."
     still.update({k: t for k, t in seen.items() if k.split()[0] not in looked})
     return signs, still, silent, looked
 
 
 def text(signs, keys):
-    """The message for these signs: a line for each, and one for all questions together."""
+    """The message for these signs, in at most 5 lines: one for all of the runs and one for their numbers, and one for all questions."""
     asks = [signs[k] for k in keys if k.startswith("questions ")]
+    of_runs = [signs[k] for k in keys if k in OF_RUNS]
     more = f", and {len(asks) - 3} more" if len(asks) > 3 else ""
-    return "\n".join([signs[k] for k in keys if not k.startswith("questions ")] + ["At a question for over 15 minutes: " + ", ".join(asks[:3]) + more + "."] * bool(asks))
+    return "\n".join([signs[k] for k in keys if k in ("copilot", "finished")] + [" ".join(of_runs), signs.get("numbers")] * bool(of_runs)
+                     + ["At a question for over 15 minutes: " + ", ".join(asks[:3]) + more + "."] * bool(asks))
 
 
 def log(what):
@@ -178,10 +201,10 @@ def main(words):
         over = over or k not in signs and k.split()[0] in looked
         if not over or now - t < HOUR:
             told[k] = [t, over]
-    new = [k for k in signs if k not in told]
+    new = [k for k in signs if k not in told and k != "numbers"]
     if new:
         say = text(signs, new)
-        r = subprocess.run(["ph", "tell", "phantom", ("Trial, all made up. " if MADE_UP else "") + "Sign: " + say], capture_output=True, text=True, timeout=20)
+        r = subprocess.run(["ph", "tell", "phantom", ("Trial, all made up. " if MADE_UP else "") + "From phactory-metrics: " + say], capture_output=True, text=True, timeout=20)
         if r.returncode == 0:  # else it is told at the next look
             told |= {k: [now, False] for k in new}
         log(f"{(r.stdout or r.stderr).strip()}: {say}")
