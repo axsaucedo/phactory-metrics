@@ -79,4 +79,4 @@ Claude Code's records hold many gigabytes, so `cost.py` reads each only from whe
 - **A source that cannot be read** is named, and the word is then "Unknown", never "Stopped".
 - **A count that fails** leaves the last good numbers. They are marked as old, with their time and the reason.
 - **The keys** are played for real, in a ph of its own.
-- **Each key and each move of the pointer** changes something within 100 ms, also when the work behind it takes long.
+- **Each key and each move of the pointer** changes something within 100 ms, also when the work behind it takes long. A busy machine makes that longer, so the 100 ms are looked at by hand with `make speed`, and `make slower` judges on GitHub whether a commit is slower than main.

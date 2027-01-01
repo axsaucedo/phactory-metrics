@@ -80,9 +80,9 @@ Only commits with your own addresses count: those of your git settings, and furt
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
-`make test-all` runs these and the pictures, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge.
+`make test-all` runs these and the pictures, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge. After a change of `now.js` or `count.py` also `make slower` on GitHub.
 
-`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault on a Mac with nothing else to do. `make slower OLD=origin/main NEW=HEAD` tells whether one commit is slower than another, beyond chance: both play on the same machine in turns, for half an hour. `make look` makes pictures in seven sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
+`make speed` measures from each key and each move of the pointer to the first change on the screen. More than 100 ms is a fault on a Mac with nothing else to do. `make slower OLD=origin/main NEW=HEAD` tells whether one commit is slower than another, beyond chance: both play on the same machine in turns, for half an hour, so it is made for GitHub's Macs. It doesn't judge the 100 ms of a step that both have. `make look` makes pictures in seven sizes, for the eye. Its lines that begin with `hint` name texts that stand close together, to look at and not as faults. [Why it is as it is](adrs/metrics.md), and [how others measure](adrs/how-others-measure.md).
 
 ## License
 

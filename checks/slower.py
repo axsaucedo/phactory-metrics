@@ -10,12 +10,16 @@ COMMAND prints a line for each step, `ok NAME: 12 ms` or `WRONG NAME: 120 ms`, o
 
 A step is slower if the times of NEW rank above those of OLD as they would by chance in less than 5 of 100 whole comparisons: the exact rank test, to one
 side, with its limit divided by the number of steps. All steps of a run together are 1 more such step. Steps that only NEW has can't be compared, so the
-middle of their times stays below SLOWER_MOST, which is 100 ms if nothing is said.
+middle of their times stays below SLOWER_MOST, which is 100 ms if nothing is said. A step that only OLD has is wrong too, since NEW may have broken off
+before it. Those that are gone on purpose are named in SLOWER_GONE, with a comma between them.
+
+Green says that nothing was found. What is slower everywhere by a tenth is found nearly always, and a single step that is slower by a fifth often isn't.
 """
 import itertools, os, re, shutil, statistics, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMES, CHANCE, MOST, NOTHING = 8, 0.05, float(os.environ.get("SLOWER_MOST", 100)), 2000
+GONE = {s.strip() for s in os.environ.get("SLOWER_GONE", "").split(",")}
 
 
 def chance(old, new):
@@ -57,14 +61,15 @@ def verdict(old, new):
         wrong += ms > MOST
         print(f"{'ok   ' if ms <= MOST else 'WRONG'} {s}: {ms:.0f} ms, new")
     for s in dict.fromkeys(s for r in old for s in r if not any(s in n for n in new)):
-        print(f"left out {s}: only the old one has it")
+        wrong += s not in GONE
+        print(f"{'ok    ' + s + ': gone on purpose' if s in GONE else 'WRONG ' + s + ': only the old one has it'}")
     return wrong
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:  # the rule itself, with made-up times
         a, b = [{"x": v, "y": 10 + i} for i, v in enumerate((50, 52, 49, 51, 90, 48, 50, 53))], [{"x": v, "y": 11 + i, "z": 20} for i, v in enumerate((51, 50, 95, 49, 52, 50, 48, 54))]
-        sys.exit((verdict(a, b), verdict(a, [{**r, "x": r["x"] + 60} for r in b]), verdict(a, [{**r, "z": 101} for r in b])) != (0, 2, 1))
+        sys.exit((verdict(a, b), verdict(a, [{**r, "x": r["x"] + 60} for r in b]), verdict(a, [{**r, "z": 101} for r in b]), verdict(a, [{"x": r["x"]} for r in b])) != (0, 2, 1, 1))
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     # Made anew each time: a cache on GitHub can bring back the folders of a run before, which git doesn't know there.
@@ -83,5 +88,5 @@ if __name__ == "__main__":
         for f in folders if i % 2 == 0 else folders[::-1]:
             runs[f].append(play(f, sys.argv[3], first[f]))
     wrong = verdict(runs[folders[0]], runs[folders[1]])
-    print(f"{wrong} slower" if wrong else "not slower, beyond chance")
+    print(f"{wrong} wrong" if wrong else "no step found slower")
     sys.exit(wrong > 0)
