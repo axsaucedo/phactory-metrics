@@ -433,9 +433,8 @@ def settings():
 
 
 def is_copy(r):
-    """Whether a repository lies in the folder that copies names, where work of others here is only carried over to."""
-    name = settings().get("copies")
-    return bool(name) and f"/{name}/" in r
+    """Whether a repository lies in one of the folders that copies names, where work of others here is only carried over to."""
+    return any(f"/{name}/" in r for name in str(settings().get("copies", "")).split())
 
 
 def target_at(t, s):

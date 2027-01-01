@@ -53,7 +53,7 @@ Of commits the time, the address and the title. Of sessions only times, states a
 
 Only commits with your own addresses count: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
 
-[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors` names their folder, and what has the same title there counts once. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line. The lines `github` and `apart` of an earlier version do nothing any more.
+[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors archive` names their folders, and what has the same title there counts once. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line. The lines `github` and `apart` of an earlier version do nothing any more.
 
 ## What is missing
 
