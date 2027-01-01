@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Looks for 6 signs that something holds the work up, and wakes the phantom of ph by ph tell only for those. No model, and no message without a sign.
+"""Looks for 7 signs that something holds the work up, and wakes the phantom of ph by ph tell only for those. No model, and no message without a sign.
+Of a hold-up, which is sign 5 or 7, you hear too, by a notification of the Mac.
 
   signs.py              look once, and tell what is new. A timer calls it every 5 minutes
   signs.py show         look once and print it, and tell and keep nothing
@@ -13,20 +14,28 @@
 5. Over 10 runs wait in ph heavy, or one of a piece at the places 1 to 10 has waited over 20 minutes.
 6. The processor was full, with less than 10 % idle, at each look for 5 minutes while several runs of ph heavy went.
 
-Signs 4 to 6 come in one line, and below it stand the numbers to judge by how many runs may go side by side. Full memory is no sign here: the guard
-of phtop tells it. They need a ph with ph heavy --now and --places, and stay off with an older one.
+7. macOS is short of memory, and the guard of phtop holds runs back. It names a browser that uses 1 GB or more, since you can close that.
+
+Signs 4 to 7 come in one line, and below it stand the numbers to judge by how many runs may go side by side. Signs 4 to 6 need a ph with ph heavy
+--now and --places, and stay off with an older one.
+
+The notification comes at once, every 10 minutes while the hold-up lasts and you can do something, and once when it's over. It needs terminal-notifier,
+and has a sound only if you can do something.
 
 All that is new at one look is one message. A sign is told once until it is over, and one that comes back is told at most once an hour. Each
 question is a sign of its own, if ph knows since when it waits. What was seen and
 told is in data/signs.json. A source that doesn't answer gives no sign, and data/signs.log names it. For a check SIGNS_FROM is a folder with made-up
-answers: ls.json, work.json, heavy.json, credits and now.
+answers: ls.json, work.json, heavy.json, guard.json, held, credits and now.
 """
 import calendar, json, os, re, shlex, subprocess, sys, time
 import count
 
 MIN, HOUR = 60, 3600
 LONGEST = float(os.environ.get("SIGNS_LONGEST", 90))
-OF_RUNS = {"mac", "line", "first", "full"}
+OF_RUNS = {"memory", "mac", "line", "first", "full"}
+HOLD_UPS = {"memory", "line", "first"}
+BROWSERS = {"firefox": "Firefox", "google chrome": "Chrome", "safari": "Safari", "brave browser": "Brave", "microsoft edge": "Edge", "arc": "Arc"}
+CLOSE = ": close it if you can."
 MADE_UP = os.environ.get("SIGNS_FROM")
 BOX = MADE_UP or count.DATA
 
@@ -58,6 +67,30 @@ def heavy():
         raise OSError("this ph has no ph heavy --now and --places yet")
     said = json.loads(ask("heavy.json", "ph", "heavy", "--now", "--json"))
     return {k: said[k] for k in ("waits", "runs", "places", "load", "idle", "free", "memory")}
+
+
+def held():
+    """How many runs wait in ph heavy, by the files of its line whose program still lives. This works with each ph."""
+    if MADE_UP:
+        return int(ask("held") or 0)
+    pids = [n.split(".")[-1] for n in os.listdir(count.PH + "/heavy/next")]
+    return subprocess.run(["ps", "-o", "command=", "-p", ",".join(pids or ["0"])], capture_output=True, text=True, timeout=20).stdout.count("ph heavy ")
+
+
+def memory():
+    """What the guard of phtop says in its last minute, if it holds runs back and some wait."""
+    said = read((MADE_UP + "/guard.json") if MADE_UP else count.PH + "/plugins-data/phtop/now.json")
+    if not said:
+        return None  # no guard here
+    last = json.loads(said)
+    if now - last["t"] > 5 * MIN:
+        raise OSError("the guard of phtop is silent")
+    n = held() if last["guard"]["holds"] else 0
+    if not n:
+        return None
+    use = {BROWSERS[k[4:].lower()]: r["mb"] / 1024 for k, r in last["rows"].items() if k.startswith("app:") and k[4:].lower() in BROWSERS}
+    most = max(use, key=use.get, default=None)
+    return f"macOS is short of memory, so {n} {'run waits' if n == 1 else 'runs wait'}." + (f" {most} uses {use[most]:.0f} GB{CLOSE}" if most and use[most] >= 1 else "")
 
 
 def numbers(mac):
@@ -97,6 +130,9 @@ def look(seen, rests):
     mac = part("runs", heavy)
     runs, go, free = (mac["waits"], mac["runs"], mac["idle"]) if mac else ([], [], None)
 
+    if short := part("memory", memory):
+        signs["memory"] = short
+
     command = str(count.settings().get("credits", "")) or MADE_UP
 
     def copilot():
@@ -121,7 +157,7 @@ def look(seen, rests):
                     signs[key] = (waited, f"{p['pane']} ({'a permission' if p.get('kind') == 'permission' else 'a question'}, {long(waited)})")
 
     def room():
-        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical") >= 5 * MIN:
+        if since("mac", bool(runs) and free >= 50 and mac["memory"] != "critical" and not short) >= 5 * MIN:
             signs["mac"] = f"{'A run waits' if len(runs) == 1 else 'Runs wait'} though the Mac has room."
 
     def full():
@@ -152,7 +188,7 @@ def look(seen, rests):
         part("line", line)
     if None not in (work, mac):
         part("first", first)
-    if any(k.split()[0] in OF_RUNS for k in signs):
+    if mac and any(k.split()[0] in OF_RUNS for k in signs):
         signs["numbers"] = numbers(mac)
     still.update({k: t for k, t in seen.items() if k.split()[0] not in looked})
     return signs, still, silent, looked
@@ -164,8 +200,33 @@ def text(signs, keys):
     of_runs = [signs[k] for k in keys if k.split()[0] in OF_RUNS]
     more = lambda what, most: f"{len(what) - most} more" if len(what) > most else ""
     return "\n".join([signs[k] for k in keys if k in ("copilot", "finished")]
-                     + [" ".join(of_runs[:4] + [f"And {more(of_runs, 4)}."] * (len(of_runs) > 4)), signs.get("numbers")] * bool(of_runs)
+                     + [" ".join(of_runs[:4] + [f"And {more(of_runs, 4)}."] * (len(of_runs) > 4))] * bool(of_runs) + [signs.get("numbers")] * (bool(of_runs) and "numbers" in signs)
                      + ["At a question for over 15 minutes: " + ", ".join(asks[:3] + [f"and {more(asks, 3)}"] * (len(asks) > 3)) + "."] * bool(asks))
+
+
+def notify(words, sound, title="Work is held up"):
+    r = subprocess.run(["terminal-notifier", "-title", ("Trial: " if MADE_UP else "") + title, "-subtitle", "phactory-metrics", "-message", words, "-group", "phactory-metrics"]
+                       + ["-sound", "Glass"] * sound, capture_output=True, text=True, timeout=20)
+    log(f"notification{'' if r.returncode == 0 else ' failed, ' + r.stderr.strip()[:200]}: {words}")
+    return r.returncode == 0
+
+
+def alert(signs, looked, was):
+    """Tells the host user of a hold-up, and keeps since when it lasts, by which signs, when they heard of it last and whether they heard of this one."""
+    by = [k for k in signs if k.split()[0] in HOLD_UPS]
+    if not by:
+        if was.get("by") and all(k.split()[0] in looked for k in was["by"]):
+            if was["told"]:
+                notify(f"Nothing holds the runs up any more. It took {long(now - was['since'])}.", False, "Work goes on")
+            return {"at": was["at"]}
+        return was
+    is_new = not was.get("by")
+    since, heard, at = now if is_new else was["since"], not is_new and was["told"], was.get("at", 0)
+    words = " ".join(signs[k] for k in by[:2])
+    if now - at >= 10 * MIN - 15 and (not heard or CLOSE in words):  # a timer isn't on the second
+        if notify(words + (f" For {long(now - since)} now." if heard else ""), CLOSE in words):
+            heard, at = True, now
+    return {"since": since, "by": by, "told": heard, "at": at}
 
 
 def log(what):
@@ -207,10 +268,15 @@ def main(words):
         if arrived:  # else it is told at the next look
             told |= {k: [now, False] for k in new}
         log(f"{answer}: {say}")
+    try:
+        alerted = alert(signs, looked, kept.get("alert", {}))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        alerted = kept.get("alert", {})
+        silent.append(f"notification: {type(e).__name__}")
     if silent and silent != kept.get("silent"):
         log("left out: " + "; ".join(silent))
     with open(BOX + "/signs.json.new", "w") as f:
-        json.dump({"at": now, "seen": still, "told": told, "silent": silent}, f)
+        json.dump({"at": now, "seen": still, "told": told, "silent": silent, "alert": alerted}, f)
     os.replace(BOX + "/signs.json.new", BOX + "/signs.json")
 
 

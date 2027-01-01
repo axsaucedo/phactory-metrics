@@ -49,7 +49,7 @@ In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of th
 
 ## Signs that something holds the work up
 
-`./signs.py` looks once and tells the session `phantom` of ph when runs wait though the Mac has room, too many of them wait or for too long, the processor is full, no piece was finished in 3 hours, a session stands at a question, or Copilot is idle. It asks no model and says nothing without a sign. The start of the file has the limits. `./signs.py show` prints what it sees and tells nobody, and `./signs.py rests 8` keeps it quiet about an idle Copilot for 8 hours, as the hours of rest set with `t` do. For that sign the settings need a line `credits = COMMAND`, and the command prints `left` and a number.
+`./signs.py` looks once and tells the session `phantom` of ph when runs wait though the Mac has room, too many of them wait or for too long, the processor is full, no piece was finished in 3 hours, a session stands at a question, or Copilot is idle. It asks no model and says nothing without a sign. The start of the file has the limits. Of a hold-up you hear too, by a notification of the Mac: when runs wait too long, or when macOS is short of memory and the guard of [phtop](https://github.com/axsaucedo/phtop) holds them back. It comes again every 10 minutes while you can do something, such as close a browser, and once when it's over. It needs `terminal-notifier`. `./signs.py show` prints what it sees and tells nobody, and `./signs.py rests 8` keeps it quiet about an idle Copilot for 8 hours, as the hours of rest set with `t` do. For that sign the settings need a line `credits = COMMAND`, and the command prints `left` and a number.
 
 To look every 5 minutes: `ph auto add signs --when '*/5 * * * *' --cmd "$PWD/signs.py"`.
 
@@ -76,7 +76,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 - `checks/cost.py`: 47 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
 - `checks/report.py`: 28 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
 - `checks/strip.py`: 55 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. One is of the head of the screen in 20 widths.
-- `checks/signs.py`: 39 checks. It makes up each sign of `signs.py` and looks what is told, and that nothing is told without one.
+- `checks/signs.py`: 51 checks. It makes up each sign of `signs.py` and looks what is told, and that nothing is told without one.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 

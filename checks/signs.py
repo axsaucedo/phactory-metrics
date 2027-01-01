@@ -2,46 +2,54 @@
 """Makes up each sign of signs.py once, and looks whether exactly that one is told, and none where nothing is wrong.
 
   checks/signs.py         the messages go to a stand-in for ph, which writes them down
-  checks/signs.py real    the 5 messages of the signs go to the phantom by the real ph tell, each marked as made up
+  checks/signs.py real    the messages of the signs go to the phantom by the real ph tell, and the notifications to this Mac, each marked as made up.
+                          real memory: only that sign
 """
 import json, os, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOW, MIN, HOUR = 1_800_000_000, 60, 3600
-real, failed = sys.argv[1:] == ["real"], 0
+real, failed = sys.argv[1:2] == ["real"], 0
 utc = lambda t: time.strftime("%Y-%m-%d %H:%M", time.gmtime(t))
 session = lambda pane, program="claude", state="working", **more: {"pane": pane, "program": program, "state": state, "phantom": False, "parent": "phantom", "waiting_since": None, "kind": "", **more}
 piece = lambda place, who, state="going", ended=0: {"id": f"x{place}", "place": place, "session": who, "state": state, "proof": "a test" if ended else "", "ended": utc(ended) if ended else ""}
 run = lambda pane, ago, what="make test-all": {"what": what, "piece": "x12" if pane == "tide" else "x1", "folder": "/made/up/lighthouse", "pane": pane, "asked": NOW - ago, "began": 0}
 heavy = lambda waits=(), runs=(), idle=20, **more: {"heavy": {"places": 6, "load": 21.6, "idle": idle, "free": 42, "memory": "well", "runs": list(runs), "waits": sorted(waits, key=lambda r: r["asked"]), **more}}
-FINE = {"ls": [session("phantom", phantom=True), session("harbour"), session("tide", "copilot"), session("p9", "zsh", "working", parent="harbour")],
+FINE = {"held": "0", "ls": [session("phantom", phantom=True), session("harbour"), session("tide", "copilot"), session("p9", "zsh", "working", parent="harbour")],
         "work": [piece(1, "harbour"), piece(12, "tide"), piece(None, "old", "done", NOW - HOUR)], "credits": "used 5 left 1000 overage 0", **heavy([run("harbour", 5 * MIN), run("tide", 50 * MIN)])}
 WAIT = FINE["heavy"]["waits"]
 
 
-def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, **more):
-    """Plays looks, as (seconds after NOW, what differs from FINE), and gives what each told."""
+def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, noter=0, bare=False, **more):
+    """Plays looks, as (seconds after NOW, what differs from FINE), and gives what each told the phantom, or with notes the host user."""
     os.makedirs(ROOT + "/tmp", exist_ok=True)
     box, out = tempfile.mkdtemp(dir=ROOT + "/tmp"), []
     try:
         os.makedirs(box + "/bin")
         with open(box + "/bin/ph", "w") as f:
             f.write(f'#!/bin/sh\nprintf "%s\\n" "$3" > "{box}/heard"\nsleep {slow}\nexit {stop}\n')
-        os.chmod(box + "/bin/ph", 0o755)
+        with open(box + "/bin/terminal-notifier", "w") as f:
+            f.write(f'#!/bin/sh\nprintf "%s. %s%s" "$2" "$6" "${{9:+ }}${{10}}" > "{box}/noted"\nexit {noter}\n')
+        os.chmod(box + "/bin/ph", 0o755), os.chmod(box + "/bin/terminal-notifier", 0o755)
+        if bare:
+            os.remove(box + "/bin/terminal-notifier")
         if seen is not None:
             with open(box + "/signs.json", "w") as f:
                 json.dump({"at": NOW - 5 * MIN, "seen": seen}, f)
         for after, other in steps:
             for name, what in (FINE | other).items():
-                with open(f"{box}/{name}" + ("" if name == "credits" else ".json"), "w") as f:
-                    f.write(what if isinstance(what, str) else json.dumps(what))
+                with open(f"{box}/{name}" + ("" if name in ("credits", "held") else ".json"), "w") as f:
+                    f.write(what if isinstance(what, str) else json.dumps({**what, "t": NOW + after - what["t"]} if name == "guard" else what))
             with open(box + "/now", "w") as f:
                 f.write(str(NOW + after))
-            if os.path.exists(box + "/heard"):
-                os.remove(box + "/heard")
-            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + os.environ["PATH"]})
+            for name in ("heard", "noted"):
+                if os.path.exists(f"{box}/{name}"):
+                    os.remove(f"{box}/{name}")
+            env = os.environ | {"SIGNS_FROM": box, "SIGNS_LONGEST": "1" if slow else "30", "METRICS_DATA": box, "METRICS_SETTINGS": ROOT + "/settings.conf", **more} | ({} if send else {"PATH": box + "/bin:" + ("/usr/bin:/bin" if bare else os.environ["PATH"])})
             subprocess.run([sys.executable, ROOT + "/signs.py", *(["rests", str(rests)] if rests and not after else [])], env=env, check=True, stdout=subprocess.DEVNULL)
-            if send:
+            if notes:
+                out.append(open(box + "/noted").read().removeprefix("Trial: ") if os.path.exists(box + "/noted") else "")
+            elif send:
                 with open(box + "/signs.log") as f:
                     out.append(f.read().strip())
             else:
@@ -62,6 +70,8 @@ asks = lambda *who: {"ls": FINE["ls"] + [session(w, state="blocked", waiting_sin
 old_work = {"work": FINE["work"][:2] + [piece(None, "old", "done", NOW - 5 * HOUR)]}
 GO = [run("harbour", 9 * MIN), run("tide", 9 * MIN)]
 JUDGE = " Judge how much should run side by side and change it with: ph heavy --places N \"WHY\". Aim for the most finished work."
+guard = lambda holds=True, ago=30, held=8, **gb: {"guard": {"t": ago, "guard": {"holds": holds}, "rows": {"app:" + k: {"mb": v * 1024} for k, v in gb.items()}}, "held": str(held)}
+FULL = guard(firefox=8.2, lighthouse=12)
 ONE = {  # each sign: what is made up, since when, and what is told
     "Copilot idle": ({"ls": no_copilot}, {"copilot": NOW - 12 * MIN}, "No Copilot session worked at any look for 12 min, and 1,000 credits are left."),
     "no piece in 3 hours": (old_work, {"finished": NOW - 4 * HOUR}, "No piece was finished with proof in 3 hours, and sessions worked at each look. The last one was 5 h 00 ago."),
@@ -70,9 +80,12 @@ ONE = {  # each sign: what is made up, since when, and what is told
     "the processor full": (heavy(WAIT, GO, 3), {"full": NOW - 6 * MIN}, "The processor was full at each look for 6 min, and 2 runs go.\nRuns: 2 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 3%, memory available 42%." + JUDGE),
     "the line": (heavy([run("tide", i * MIN) for i in range(1, 11)] + [run("p9", 25 * MIN, "make lint")]), {},
                  "11 runs wait in ph heavy. Place 1 of the work waits 25 min for its run.\nRuns: 0 go of at most 6, 11 wait, the oldest: make lint of lighthouse, p9, 25 min; make test-all of lighthouse, tide, 10 min; make test-all of lighthouse, tide, 9 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
+    "memory": (FULL, {}, "macOS is short of memory, so 8 runs wait. Firefox uses 8 GB: close it if you can.\nRuns: 0 go of at most 6, 2 wait, the oldest: make test-all of lighthouse, tide, 50 min; make test-all of lighthouse, harbour, 5 min. Load 22, processor idle 20%, memory available 42%." + JUDGE),
 }
 if real:
     for name, (other, seen, _) in ONE.items():
+        if sys.argv[2:] and name not in sys.argv[2:]:
+            continue
         print(name, "->", told([(0, other)], seen, send=True)[0])
     sys.exit()
 for name, (other, seen, want) in ONE.items():
@@ -105,6 +118,24 @@ check("  and the other signs are told", bool(told([fresh(0), fresh(1, KITE)], {}
 check("one that the phantom didn't get is told at the next look", [bool(t) for t in told([(0, ONE["a question"][0]), (5 * MIN, ONE["a question"][0])], {}, stop=1)], [True, True])
 check("a source that doesn't answer hides no other sign", told([(0, {"heavy": "no json", "work": "", **ONE["a question"][0]})], {})[0], ONE["a question"][2])
 check("after a gap nothing is taken for having lasted", told([(HOUR, {"ls": no_copilot, **heavy()})], {"copilot": NOW - HOUR})[0], "")
+# The notifications of the Mac.
+noted = lambda steps, **more: told(steps, {}, notes=True, **more)
+at = lambda m, *parts: (m * MIN, {k: v for p in (FREE, guard(False), *parts) for k, v in p.items()})
+short = "macOS is short of memory, so 8 runs wait."
+close = " Firefox uses 8 GB: close it if you can."
+check("a hold-up is noted at once, again after 10 minutes, and once when it is over", noted([at(m, FULL) for m in (0, 5, 10, 15, 20)] + [at(25), at(30)]),
+      ["Work is held up. " + short + close + " Glass", "", "Work is held up. " + short + close + " For 10 min now. Glass", "", "Work is held up. " + short + close + " For 20 min now. Glass", "Work goes on. Nothing holds the runs up any more. It took 25 min.", ""])
+check("where nobody can do anything it is noted once, without a sound, and at its end", noted([at(m, guard(lighthouse=12, firefox=0.4)) for m in (0, 5, 10, 15)] + [at(20)]), ["Work is held up. " + short, "", "", "", "Work goes on. Nothing holds the runs up any more. It took 20 min."])
+check("a program that is no browser has no name in it", "lighthouse" in noted([at(0, FULL)])[0], False)
+check("one that comes and goes is noted every 10 minutes at most", [bool(t) for t in noted([at(0, FULL), at(3), at(6, FULL), at(9, FULL), at(12, FULL)])], [True, True, False, False, True])
+check("runs that wait too long are noted too, once", [t[:60] for t in noted([at(0, ONE["the line"][0]), at(10, ONE["the line"][0]), at(15)])], ["Work is held up. 11 runs wait in ph heavy. Place 1 of the wo", "", "Work goes on. Nothing holds the runs up any more. It took 15"])
+check("a hold with nobody waiting is none", noted([at(0, guard(held=0, firefox=8))]), [""])
+check("a guard that holds nothing is none", noted([at(0, guard(False, firefox=8))]), [""])
+check("a guard that fell silent neither begins nor ends one", [bool(t) for t in noted([at(0, FULL), at(5, guard(False, ago=600)), at(10, FULL)])], [True, False, True])
+check("one that the Mac didn't take is tried again at the next look", [bool(t) for t in noted([at(0, FULL), at(5, FULL)], noter=1)], [True, True])
+check("the phantom hears of it once", [bool(t) for t in told([at(m, FULL) for m in (0, 5, 10)], {})], [True, False, False])
+check("without terminal-notifier the phantom still hears", told([at(0, FULL)], {}, bare=True)[0][:24], "macOS is short of memory")
+
 # What a reader found.
 check("a ph tell that gives no answer in time is not told again", spoke([fresh(i, KITE) for i in range(4)], slow=2), [0])
 check("while the memory is critical runs have to wait", told([(0, heavy(WAIT, idle=90, memory="critical"))], {"mac": NOW - HOUR})[0], "")
