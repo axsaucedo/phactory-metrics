@@ -18,7 +18,8 @@ stage.background = args.includes("ground") ? "#0d0718" : "#0d071800";
 
 const fade = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
 const grade = (x2, y2, a, b) => ({ type: "linear", x1: 0, y1: 0, x2, y2, stops: [[0, a], [1, b]] });
-const num = v => v.toLocaleString("en-US"), two = v => String(v).padStart(2, "0");
+// toLocaleString is slow, and the charts ask it for hundreds of numbers at each key.
+const num = v => Number.isInteger(v) ? String(v).replace(/\B(?=(\d{3})+$)/g, ",") : v.toLocaleString("en-US"), two = v => String(v).padStart(2, "0");
 const clock = s => { const t = new Date(s * 1000); return two(t.getHours()) + ":" + two(t.getMinutes()); };
 // Through every point, and never above or below its neighbours, so it shows no value that was not there.
 function curve(pts) {
