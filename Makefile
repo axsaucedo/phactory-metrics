@@ -5,7 +5,7 @@ LOOK := $(CURDIR)/tmp/look
 # python3 may be a script that looks up its version at each start, as with pyenv. So the real one is looked up once and stands first for all that a check starts.
 REAL = PATH="$$(dirname "$$(python3 -c 'import sys; print(sys.executable)')"):$$PATH"; export PATH;
 
-.PHONY: help setup install uninstall run demo test speed test-all read lint look film clean
+.PHONY: help setup install uninstall run demo test speed test-all read slower lint look film clean
 help:
 	@echo "make setup            say what is there and what is missing"
 	@echo "make demo             the screen with made-up numbers, all keys work"
@@ -45,6 +45,9 @@ read:
 	@sh -n now && sh -n checks/setup.sh && sh -n checks/install.sh && python3 -c "import ast, glob; [ast.parse(open(f).read(), f) for f in glob.glob('*.py') + glob.glob('*/*.py')]" && echo "all files can be read"
 
 # F and E9 of ruff are mistakes, such as a name that isn't there or is never used. Its rules of style are not asked for.
+slower:
+	@$(REAL) checks/slower.py $(OLD) $(NEW)
+
 lint: read
 	@$(REAL) for tool in ruff shellcheck; do command -v $$tool >/dev/null || { echo "$$tool is not on this Mac, so make lint can say nothing" >&2; exit 1; }; done; \
 	ruff check --quiet --no-cache --select F,E9 . && shellcheck --severity=warning now checks/*.sh && echo "ruff and shellcheck find nothing"
@@ -54,11 +57,12 @@ lint: read
 #   now.test    is played by the part look. Whether the pictures are right only an eye can say
 #   install.sh  is make install and no check
 #   clean.py    needs data/ of the Mac that works on it, and finds common words too if a folder has such a name. So a person reads it before a commit
+#   slower.py   compares 2 commits on the same machine for half an hour: make slower OLD=main NEW=HEAD
 # make film isn't in it either, since it writes docs/film.webp anew.
 JOBS := 4
 SIDE := setup files lint look now against_git cost report strip signs keys
 TIMED := speed
-OTHERS := setup.sh now.test install.sh clean.py
+OTHERS := setup.sh now.test install.sh clean.py slower.py
 RESULTS := $(CURDIR)/tmp/test-all
 RUN_setup = out=$$(checks/setup.sh); echo "$$out"; ! echo "$$out" | grep -q "^missing"
 RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(SIDE:%=%.py) $(TIMED:%=%.py) " in *" $$f "*) ;; *) echo "WRONG checks/$$f is no part of make test-all and has no reason"; exit 1;; esac; done
