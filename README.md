@@ -53,7 +53,7 @@ Of commits the time, the address and the title. Of sessions only times, states a
 
 Only commits with your own addresses count: those of your git settings, and further ones as lines in `data/me`, such as the one that GitHub gives you for merges. [What each number means](docs/METRICS.md) has the rules.
 
-[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If you carry work over to copies, a line such as `copies = mirrors archive` names their folders, and what has the same title there counts once. A line such as `left_out = archive` names a folder with old work that no longer counts. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line. The lines `github` and `apart` of an earlier version do nothing any more.
+[settings.conf](settings.conf) has the target before you set one, and what one session usually makes in an hour. A `data/settings.conf` with the same lines goes over it. If some of your work also lies in other folders as copies, for example in `mirrors` and `archive`, the line `copies = mirrors archive` names them, and a commit with the same title there counts once. A line such as `left_out = attic` names a folder with old work that no longer counts. `data/work` can hold the folder of your repositories in place of `WORK`, and `data/names` the name to show for a folder, one pair in a line.
 
 ## What is missing
 
@@ -68,8 +68,8 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 - `checks/now.py`: 98 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
 - `checks/cost.py`: 47 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
-- `checks/report.py`: 26 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/strip.py`: 53 checks of the strip: its size, its points and its fill against its own pixels, and when it counts.
+- `checks/report.py`: 28 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
+- `checks/strip.py`: 54 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. One is of the head of the screen in 20 widths.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
 - `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
 
