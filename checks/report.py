@@ -93,10 +93,11 @@ check("before the log begins sessions are not counted, 3.5 hours are 0.1 of a da
 check("a week against the one before", chart(week, "Commits a day")["earlier"], [made(i) for i in reversed(range(7, 14))])
 check("a month has none before it", "earlier" in chart(month, "Commits a day"), False)
 check("an earlier week", chart(report("week", 1, "--page"), "Commits a day")["values"], [made(i) for i in reversed(range(7, 14))])
-put("data/targets.json", [[now - 1, 480, None]])
+put("data/targets.json", [[now - 1, 480, [2, 6]]])
 changed = report("week", 0, "--page")
 bars = chart(changed, "Commits a day")
 check("a target that changed is a step, and its name has no number", (bars["target"], bars["target_name"], chart(week, "Commits a day")["target_name"]), ([240] * 6 + [480], "target", "target 240"))
+check("a rest from 2 to 6 is grey only there", chart(report("day", 0, "--page"), "Commits an hour").get("rest"), [[2, 6]])
 os.remove(BOX + "/data/targets.json")
 check("what is not kept is said", (report("month", 1, "--page"), report("day", 37, "--page")), ("nothing is kept of that time",) * 2)
 subprocess.run(["rm", "-rf", BOX + "/work/two"], check=True)
@@ -109,6 +110,8 @@ for kind in ("day", "week", "month"):
         check(f"the {kind} as a picture of {size}, all parts of it", (len(got["charts"]), None in got["charts"], len(got["areas"]) > 7), (8, False, True))
 words = subprocess.run([sys.executable, ROOT + "/report.py", "day", "1"], capture_output=True, text=True, env=env).stdout
 check("letters into a file", (time.strftime("%A", time.localtime(midnight(1))) in words, str(made(1)) in words, "\x1b" in words), (True, True, False))
+alone = subprocess.run([sys.executable, ROOT + "/report.py"], capture_output=True, text=True, env=env)
+check("without a word it says what to type, and whose charts it needs", (alone.returncode, "report.py day|week|month" in alone.stderr, "phantom-charts" in alone.stderr), (1, True, True))
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
