@@ -72,10 +72,10 @@ Only commits with your own addresses count: those of your git settings, and furt
 
 `make test` runs all of it in under a minute, with made-up repositories, sessions and days:
 
-- `checks/now.py`: 102 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
+- `checks/now.py`: 109 checks of the words, the causes, what git said before, the target, hours of rest and earlier hours.
 - `checks/cost.py`: 65 checks. Made-up records with known answers have to give each day its cost, also where one is copied, cut, deleted or cannot be read, and the reports have to show it without waiting for the count.
 - `checks/report.py`: 28 checks. 40 days have to add up to their week and month, and each report is drawn in two sizes.
-- `checks/strip.py`: 55 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. One is of the head of the screen in 20 widths.
+- `checks/strip.py`: 68 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. 11 are of the whole screen: its head in 20 widths, its charts and gauges in 6, and old numbers.
 - `checks/signs.py`: 64 checks. It makes up each sign of `signs.py` and looks what is told, and that nothing is told without one.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
 - `checks/keys.py`: 29 checks. It plays the keys in a ph of its own.

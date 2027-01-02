@@ -453,7 +453,7 @@ shutil.rmtree(BOX)
 # What git said is kept until something changes, and then it is asked again
 world(3)
 repository("two", some(4, NOW, "feat: another"))
-one, live = BOX + "/work/one", lambda: (count("", METRICS_NOW=str(NOW)), json.load(open(BOX + "/data/now.json")))[1]
+one, live = BOX + "/work/one", lambda **env: (count("", METRICS_NOW=str(NOW), **env), json.load(open(BOX + "/data/now.json")))[1]
 once = {"GIT_AUTHOR_DATE": f"{NOW - 60} +0000", "GIT_COMMITTER_DATE": f"{NOW - 60} +0000", "GIT_AUTHOR_NAME": "Me", "GIT_COMMITTER_NAME": "Me", "GIT_AUTHOR_EMAIL": ME, "GIT_COMMITTER_EMAIL": ME}
 do = lambda *a, **e: subprocess.run(["git", "-C", one, *a], check=True, capture_output=True, text=True, env={**os.environ, **once, **e}).stdout.strip()
 live()
@@ -481,5 +481,33 @@ check("and does once the repository has it", live()["last"], 9)
 with open(BOX + "/data/logs.json", "w") as f:
     f.write('{"half')
 check("a broken memory is no end of it", live()["last"], 9)
+
+# What fails for a moment is no 0: the last numbers stay, with the reason.
+was = live()
+with open(BOX + "/broken", "w") as f:
+    f.write("[user\n")
+d = live(GIT_CONFIG_GLOBAL=BOX + "/broken")
+check("settings of git that cannot be read take no commit away", (d["last"], d["today"], d.get("failed")), (was["last"], was["today"], "git's settings cannot be read"))
+with open(BOX + "/closed", "w") as f:
+    f.write("")
+os.chmod(BOX + "/closed", 0o000)
+check("nor do settings that may not be read", live(GIT_CONFIG_GLOBAL=BOX + "/closed").get("failed"), "git's settings cannot be read")
+os.remove(BOX + "/data/repositories.json")
+os.chmod(BOX + "/work", 0o300)
+d = live()
+os.chmod(BOX + "/work", 0o700)
+check("a folder of work that cannot be listed is not one without commits", (d["last"], d["today"], d.get("failed")), (was["last"], was["today"], BOX + "/work cannot be read"))
+d = live()
+check("and the next count is whole again", (d["last"], d.get("failed")), (was["last"], None))
+os.rename(BOX + "/work", BOX + "/away")
+os.makedirs(BOX + "/work")
+d = live()
+os.rmdir(BOX + "/work")
+os.rename(BOX + "/away", BOX + "/work")
+check("a folder of work that is empty for a moment, as a disk that is not there, is no 0", (d["last"], d.get("failed")), (was["last"], BOX + "/work has no repositories any more"))
+check("and its repositories are back at once", live()["last"], was["last"])
+with open(BOX + "/ls.json", "w") as f:
+    f.write("[]")
+check("a ph that has only begun and names no session has not 0 at work", "agents" in live(METRICS_LS=BOX + "/ls.json"), False)
 print("all right" if not failed else f"{failed} wrong")
 sys.exit(failed > 0)
