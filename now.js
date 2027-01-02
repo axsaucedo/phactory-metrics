@@ -236,13 +236,15 @@ function drawStrip([W, H]) {
   const both = d.sums && d.last != null && H >= 100 && band(W).charts == 2, more = both ? drawSums(W / 2, W, H) : [];
   return drawPace([both ? W / 2 : W, H], both ? W - 14 : 0, more);
 }
+// The strip is counted every 5 minutes, so its numbers are old later than those of the screen.
+const tooOld = () => !back && !kept && (!!d.failed || present(d) - d.at > 900);
 const dotted = ([x, y, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words });
 // All commits of today as a line, those of them on main as the fill under it, and yesterday in grey.
 function drawSums(x0, W, H) {
   const s = d.sums, left = x0 + 128, right = W - 14, t = 26, b = H - 30, end = d.pace_ends, n = s.all.length - 1, was = s.yesterday, all = s.all[n], main = s.main[n];
   const top = Math.max(1, was[was.length - 1], all) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), at = i => (i == n ? end : i);
   const line_ = v => v.map((c, i) => [X(at(i)), Y(c)]).filter((p, i, a) => !i || p[0] - a[i - 1][0] > 0.01), size = v => (v > 9999 ? 30 : v > 999 ? 36 : 54);
-  say(num(all), x0 + 14, H / 2 - 62, { fontSize: size(all), fontWeight: 700, fill: INK }); say("today", x0 + 15, H / 2 - 62 + size(all) * 1.22, { fontSize: 18 });
+  say(!all && tooOld() ? "-" : num(all), x0 + 14, H / 2 - 62, { fontSize: size(all), fontWeight: 700, fill: INK }); say("today", x0 + 15, H / 2 - 62 + size(all) * 1.22, { fontSize: 18 });
   say(num(main), x0 + 14, H / 2 + 20, { fontSize: 26, fontWeight: 700, fill: GREEN }); say("on main", x0 + 15, H / 2 + 50, { fontSize: 18, fill: GREEN });
   for (let i = 0; i <= 24; i += 6) say(two(i), Math.min(X(i * 4), W - 22), b + 5, { fontSize: 17, align: "center" }); out.push(line({ x1: left, x2: right, y1: b, y2: b, stroke: "#ffffff2e", strokeWidth: 1 }));
   out.push(path({ d: curve(was.map((v, i) => [X(i), Y(v)])), stroke: fade(GREY, 0.75), strokeWidth: 2 }));
@@ -254,16 +256,16 @@ function drawSums(x0, W, H) {
     [...p, ...words(n, clock(d.at)), "older work that came to main today: " + num(s.older)]];
 }
 function drawPace([W, H], end, more) {
-  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = !back && !kept && (!!d.failed || present(d) - d.at > 900), from_ = since(); f = 22;
+  const old = tooOld(), none = old && d.last === 0, shown = none ? "-" : num(d.last ?? 0), word = none ? "Unknown" : d.word, low = H < 100, c = COLOUR[word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, from_ = since(d); f = 22;
   if (d.last == null) { say(d.word, 14, H / 2 - 18, { fontSize: 26, fontWeight: 700, fill: c }); return { at: d.at, old, left, right, top: t, bottom: b, points: [], number: { left: 0, right: W, words: [d.word, d.why ?? ""] } }; }
   const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + from_ : "of " + d.target_hour;
   if (low) {
-    const x = 20 + textWidth(num(d.last), d.last > 999 ? 28 : 40, 700); say(num(d.last), 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c });
+    const x = 20 + textWidth(shown, d.last > 999 ? 28 : 40, 700); say(shown, 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c });
     if (old) { say("old,", x, H / 2 - 21, { fontSize: 17, fill: RED }); say(from_, x, H / 2 - 1, { fontSize: 17, fill: RED }); }  // on one line the time would be cut off
     else say(state, x, H / 2 - 8, { fontSize: 18, fill: DIM, width: 70, maxLines: 1 });
   }
   else {
-    say(num(d.last), 14, H / 2 - 62, { fontSize: d.last > 999 ? 36 : 54, fontWeight: 700, fill: INK }); say(d.word, 15, H / 2 - 2, { fontSize: Math.min(24, 24 * 106 / textWidth(d.word, 24, 700)), fontWeight: 700, fill: c }); say(state, 15, H / 2 + 28, { fontSize: 18, fill: old ? RED : DIM });
+    say(shown, 14, H / 2 - 62, { fontSize: d.last > 999 ? 36 : 54, fontWeight: 700, fill: INK }); say(word, 15, H / 2 - 2, { fontSize: Math.min(24, 24 * 106 / textWidth(word, 24, 700)), fontWeight: 700, fill: c }); say(state, 15, H / 2 + 28, { fontSize: 18, fill: old ? RED : DIM });
     for (let i = 0; i <= 24; i += 6) say(two(i), Math.min(X(i * 4), W - 22), b + 5, { fontSize: 17, align: "center" }); out.push(line({ x1: left, x2: right, y1: b, y2: b, stroke: "#ffffff2e", strokeWidth: 1 }));
   }
   for (const [from, to] of !d.rest ? [] : d.rest[0] < d.rest[1] ? [d.rest] : [[0, d.rest[1]], [d.rest[0], 24]]) out.push(rect({ x: X(from * 4), y: t, width: X(to * 4) - X(from * 4), height: b - t, fill: fade(BLUE, 0.1) }));
@@ -279,14 +281,14 @@ function drawPace([W, H], end, more) {
 // What stands behind the number of the last 60 minutes.
 function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
 // What is drawn of old numbers. A 0 in them was true at its time, such as in the night, and would stand here as one of now until the count is through: so it isn't shown. How many work at this very moment is no longer known either.
-const since = () => day(d.at) == day(present(d)) ? clock(d.at) : day(d.at);
-function honest() {
-  if (!d || back || kept || !(d.failed || present(d) - d.at > 180) || d.last == null) return d;
-  const now = { ...d, agents: null, sessions: d.sessions || null }; if (d.last) return now;
-  const why = d.failed ?? "the last numbers are of " + since();
+const since = d => day(d.at) == day(present(d)) ? clock(d.at) : day(d.at);
+function honest(d) {
+  if (!d || kept || !(d.failed || present(d) - d.at > 180) || d.last == null) return d;
+  const now = { ...d, agents: null, sessions: d.sessions || null, waits: d.waits?.length ? d.waits : null, cause_lines: [...(d.cause_lines ?? []), "counted at " + since(d)] }; if (d.last) return now;
+  const why = d.failed ?? "the last numbers are of " + since(d);
   return { ...now, last: null, sessions: null, word: d.failed || wrong ? "Unknown" : "Counting", why, cause: "Unknown", cause_lines: [why], short: why };
 }
-function draw() { const all = d; d = honest(); paint(); d = strip ? null : all; }
+function draw() { const all = d; if (!back && !strip) d = honest(d); paint(); d = strip ? null : all; }  // the strip has its own word for old numbers
 function paint() {
   if (strip) { out = []; if (d) { writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify(drawStrip(strip))); stage.add(...out); } return; }
   const W = stage.width, H = stage.height, large = W >= 2000; if (args.includes("typing")) stage.typing = !!form; out = []; spots = []; buttons = []; f = large ? 25 : 22;
@@ -368,10 +370,10 @@ function targetCard(W, H) {
   say("Tab next   Enter set   Escape leave", x, y + line * 3 + f * 3.3, { fontSize: f - 2, width: w, maxLines: 1 });
 }
 function waitCard(W, H) {
-  const all = live.waits ?? [], why = live.cause_lines ?? [], i = Math.max(0, all.findIndex(a => a[0] == picked)), most = Math.max(1, Math.floor((H - 74 - f * 7 - why.length * f * 1.4) / ROW())), rows = Math.max(1, Math.min(all.length, most)), first = Math.max(0, Math.min(i - rows + 1, all.length - rows));
-  let [x, y, w] = over(W, H, 760, 50 + f * 6.4 + why.length * f * 1.4 + rows * ROW(), live.cause == "Nothing" ? "Nothing holds it up" : live.cause ?? "Unknown");
+  const now = honest(live), all = now.waits ?? [], why = now.cause_lines ?? [], i = Math.max(0, all.findIndex(a => a[0] == picked)), most = Math.max(1, Math.floor((H - 74 - f * 7 - why.length * f * 1.4) / ROW())), rows = Math.max(1, Math.min(all.length, most)), first = Math.max(0, Math.min(i - rows + 1, all.length - rows));
+  let [x, y, w] = over(W, H, 760, 50 + f * 6.4 + why.length * f * 1.4 + rows * ROW(), now.cause == "Nothing" ? "Nothing holds it up" : now.cause ?? "Unknown");
   why.forEach((s, i) => say(s, x, y + i * f * 1.4, { width: w, maxLines: 1 })); y += why.length * f * 1.4 + f * 0.6; say("Waits for you", x, y, bold); y += f * 1.6;
-  if (!all.length) say("Nobody", x, y, { fill: GREEN });
+  if (!all.length) say(now.waits ? "Nobody" : "Unknown", x, y, { fill: now.waits ? GREEN : DIM });
   all.slice(first, first + rows).forEach(([who, since, kind], k) => {
     const yy = y + k * ROW(), on = first + k == i; if (on) out.push(rect({ x: x - 12, y: yy - f * 0.22, width: w + 24, height: ROW(), radius: 8, fill: fade(PURPLE, 0.35) }));
     say(who, x, yy, { fill: INK, fontWeight: on ? 650 : 400, width: w * 0.48, maxLines: 1 }); say(kind, x + w * 0.5, yy, { fill: on ? INK : DIM, width: w * 0.28, maxLines: 1 }); say(ago(live.at - since), x + w, yy, { fill: AMBER, align: "right" });
@@ -421,7 +423,7 @@ function aim() {
 }
 // Both where the terminal tells the moves of the pointer and where it tells only clicks.
 function moved(e) { hand = { x: e.x, y: e.y }; aim(); }
-function clicked(e) { const b = !form && picked == null && buttons.find(b => inside(b, e)); if (b) pressed({ key: b.key }); else if (under?.lines && !rep && under.label == (d?.cause == "Nothing" ? "Nothing holds it up" : d?.cause)) pressed({ key: "Enter" }); else moved(e); }
+function clicked(e) { const now = back ? d : honest(d), b = !form && picked == null && buttons.find(b => inside(b, e)); if (b) pressed({ key: b.key }); else if (under?.lines && !rep && under.label == (now?.cause == "Nothing" ? "Nothing holds it up" : now?.cause)) pressed({ key: "Enter" }); else moved(e); }
 function page(k) {
   if (k == "ArrowLeft" || k == "h") open(rep.kind, rep.back + 1); else if (k == "ArrowRight" || k == "l") { if (rep.back) open(rep.kind, rep.back - 1); } else if (k == "Home") open(rep.kind, 0);
   else if (k == "Escape" || k == "Backspace") view("now");

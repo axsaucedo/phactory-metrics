@@ -150,6 +150,14 @@ r = strip(608, 231, E2D="/usr/bin/false")
 check("an engine that fails is said in one line, and the last strip stays", (r.returncode, r.stderr.count("\n"), len(read()[0])), (1, 1, 608 * 231 * 4))
 check("nothing half is left", sorted(f for f in os.listdir(BOX) if f.count(".") > 1), [])
 
+# In the night, or in hours of rest, the chart stays while it counts, and no old 0 stands on it after 15 minutes.
+for by in (200, 300, 1000):
+    with open(BOX + "/data/now.json", "w") as f:
+        json.dump({**now, "last": 0, "word": "Stopped", "at": now["at"] - by}, f)
+    strip(608, 231, out="night", METRICS_WORK=BOX + "/nowhere", METRICS_DATA=BOX + "/data")
+    d = read("night")[1]
+    check(f"no commit in the hour, {by} seconds ago: the chart is there", (len(d["points"]) > 95, "Counting" in str(d)), (True, False))
+
 # The head of the whole screen, one cell wider each time: "t target" comes once there is room beside the time, and never lies on it.
 with open(BOX + "/data/now.json", "w") as f:
     json.dump(now, f)
@@ -179,6 +187,12 @@ for what, by, more, zeros, there in (("of an hour ago", 3600, night, False, "Cou
     words = [l.split(" ", 1)[1].strip('"') for l in r.stdout.split("\n") if '"' in l]
     gauges = words[words.index("Commits"):words.index("Cost per commit")] if "Commits" in words else []
     check(f"numbers {what}: a 0 is {'shown' if zeros else 'not shown'} as the number of a gauge, and it says {there}", ("0" in gauges, there in gauges), (zeros, True))
+
+# Old numbers say nothing of who waits now, also behind Enter.
+with open(BOX + "/data/now.json", "w") as f:
+    json.dump({**now, "waits": [], "at": int(time.time()) - 3600}, f)
+r = subprocess.run([engine, "test", ROOT + "/now.js", f"data={BOX}/data", "floor"], env=live, input="size 65x47\nwait 300\ntexts\nkey Enter\nwait 300\ntexts\n", capture_output=True, text=True)
+check("an hour old: nobody waits is not said, and Enter says from when", [w in r.stdout for w in ("nobody waits", '"Nobody"', "counted at ")], [False, False, True])
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
