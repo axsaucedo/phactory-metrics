@@ -145,7 +145,7 @@ function tiles(x, y, w, h) {
   const plan = d.scheduled, tw = (w - 14) / 2, th = plan ? (h - LINE() - 28) / 2 : (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
   [["Today so far", num(d.today), goal], ["By midnight, at this pace", num(d.by_midnight), goal], ["A session makes", d.each ?? "-", "an hour, usually " + d.usual], ["Fixes in this hour", d.last ? Math.round((d.fixes / d.last) * 100) + "%" : "-", d.fixes + " of " + num(d.last)]].forEach(([a, n, o], i) => {
     const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14 + (plan ? LINE() + 14 : 0)), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
-    say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); const room = Math.max(30, tw - at - 14); say(o, tx + at, ty + 6 + f * 1.44, { width: room + 2, maxLines: 1, fontSize: fits(o, f, 400, room) });
+    say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); const room = Math.max(30, tw - at - 22); say(o, tx + at, ty + 6 + f * 1.44, { width: room + 12, maxLines: 1, fontSize: fits(o, f, 400, room) });
   });
   if (!plan) return;
   // The accepted work by itself, without the commits that are made already.
@@ -212,7 +212,7 @@ function projects(x, y, w, h) {
 // One column: what matters least goes first when it is too low, and lists and charts take what is left.
 function column(parts, x, w, top, bottom) {
   let on = parts.filter(Boolean); const need = () => on.reduce((s, p) => s + p.least + 14, -14);
-  while (on.length > 1 && need() > bottom - top) { const last = Math.max(...on.map(p => p.rank)); on = on.filter(p => p.rank != last); }
+  while (on.length && need() > bottom - top) { const last = Math.max(...on.map(p => p.rank)); on = on.filter(p => p.rank != last); }
   let left = Math.max(0, bottom - top - need()); const h = on.map(p => p.least);
   on.forEach((p, i) => { if (p.rows) { const more = Math.min(left, Math.floor(Math.min(left, p.rows - h[i]) / ROW() + 0.01) * ROW()); if (more > 0) { h[i] += more; left -= more; } } });
   for (const share of ["grows", "last"]) { const takes = on.map((p, i) => i).filter(i => (share == "last" ? i == on.length - 1 && on[i].fills : on[i].grows)); const each = left / takes.length; for (const i of takes) { const more = Math.min(each, (on[i].most ?? 1e9) - h[i]); if (more > 0) { h[i] += more; left -= more; } } }

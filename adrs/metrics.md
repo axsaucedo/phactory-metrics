@@ -21,6 +21,10 @@ At the top stand the two charts of the Floor's strip, the pace and the day addin
 
 What holds it up is one line. Then come the numbers of the day, who waits, the sessions, the projects, what is not on main yet and what landed, as far as there is room. What is not on main goes before what landed. All numbers behind it come at the pointer, and with Enter. The arrows show the same screen for an earlier hour. `2`, `3` and `4` are the reports for a day, a week and a month.
 
+How many stand side by side comes from `BANDS` in `now.js`: 4 fixed widths for the whole screen, and no chart has a width of its own. In the narrow ones all stand below each other, and the two charts, the gauges and the sessions stay. Only a low pane takes something away, what matters least first.
+
+The screen draws the last numbers at once, until its own count is through. On a busy Mac that takes half a minute. Numbers older than 3 minutes say so, and a 0 among them isn't drawn: in the night it was true, and it would stand there as one of now.
+
 **Not taken:** a page of many numbers without an order. It shows everything and says nothing.
 
 ## 2. You set the target
