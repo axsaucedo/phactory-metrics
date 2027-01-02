@@ -9,9 +9,12 @@
 const INK = "#f1eaff", DIM = "#8f8aa3", CARD = "#a870ff12", EDGE = "#a870ff26", GRID = "#ffffff12";
 const RED = "#ff5e87", PURPLE = "#a870ff", AMBER = "#ffb454", GREEN = "#2ee6a0", GREY = "#8f8aa3", BLUE = "#00b0ff";
 const LILAC = "#bbb5cc";
-const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY };
+const COLOUR = { "On target": GREEN, "Nearly": AMBER, "Behind": RED, "Stopped": RED, "Resting": BLUE, "Unknown": GREY, "Counting": GREY };
 const strip = args.find(a => a.startsWith("strip="))?.slice(6).split("x").map(Number);
 const kept = args.find(a => a.endsWith(".json")), data = args.find(a => a.startsWith("data="))?.slice(5) ?? here + "/data", source = kept ?? data + "/now.json";
+// So many stand side by side from each width on, in pixels. The whole screen and the strip keep to these bands, and nothing has a width of its own.
+const BANDS = [[1500, { charts: 2, gauges: 3, panels: 2, lists: 3 }], [1000, { charts: 2, gauges: 3, panels: 2, lists: 2 }], [800, { charts: 2, gauges: 3, panels: 1, lists: 1 }], [0, { charts: 1, gauges: 1, panels: 1, lists: 1 }]];
+const band = w => BANDS.find(b => w >= b[0])[1];
 const made = args.includes("demo"), floor = args.includes("floor");
 stage.foot = " ";  // no words of the engine there. On the Floor it shows the row of keys that all its screens share
 stage.background = args.includes("ground") ? "#0d0718" : "#0d071800";
@@ -62,7 +65,7 @@ function points(x, y, h, p) {
 }
 // The 2 charts of the Floor's strip, by the same code. Below each other where there is no room beside.
 function charts(x, y, w, h) {
-  card(x, y, w, h); if (w >= 900 || !d.sums || d.last == null) return points(x, y, h, placed(x, y, () => drawStrip([w, h])));
+  card(x, y, w, h); if (band(w).charts == 2 || !d.sums || d.last == null) return points(x, y, h, placed(x, y, () => drawStrip([w, h])));
   const half = h / 2; points(x, y, half, placed(x, y, () => drawPace([w, half], 0, [])));
   points(x, y + half, half, placed(x, y + half, () => ({ points: drawSums(0, w, half).map(dotted).sort((a, b) => a.x - b.x), top: 26, bottom: half - 30 })));
 }
@@ -114,8 +117,10 @@ function dial(g, cx, cy, r, thick) {
 function titled(g, x, y, w) { const s = Math.min(f, f * (w - 14) / (textWidth(g.title, f, 650) + textWidth(g.note, f, 400))); say(g.title, x, y, { ...bold, fontSize: s }); say(g.note, x + w, y, { align: "right", fontSize: s }); }
 function rowsOf(g, x, y, w) {
   if (g.why) say(g.why, x, y, { width: w, maxLines: g.rows.length ? 1 : 2 });
-  const s = Math.min(f, ...g.rows.map(([name, v, more]) => f * (w - 24) / (textWidth(name, f, 400) + textWidth(String(v), f, 700) + textWidth(more, f, 400))));
-  g.rows.forEach(([name, v, more, c, fill], i) => { const yy = y + (g.why ? 1 : i) * f * 1.6, o = { align: "right", fontSize: s }; say(name, x, yy, { fontSize: s }); if (more) say(more, x + w, yy, { ...o, fill: c }); say(v, x + w - (more ? textWidth(more, s, 400) + 8 : 0), yy, { ...o, fill: fill ?? INK, fontWeight: 700 }); });
+  const size = rows => Math.min(f, ...rows.map(([name, v, more]) => f * (w - 24) / (textWidth(name, f, 400) + textWidth(String(v), f, 700) + textWidth(more, f, 400))));
+  // Before the letters get too small to read the soft words go. The box of the pointer has them.
+  const rows = size(g.rows) < 16 ? g.rows.map(([name, v, , c, fill]) => [name, v, "", c, fill]) : g.rows, s = size(rows);
+  rows.forEach(([name, v, more, c, fill], i) => { const yy = y + (g.why ? 1 : i) * f * 1.6, o = { align: "right", fontSize: s }; say(name, x, yy, { fontSize: s }); if (more) say(more, x + w, yy, { ...o, fill: c }); say(v, x + w - (more ? textWidth(more, s, 400) + 8 : 0), yy, { ...o, fill: fill ?? INK, fontWeight: 700 }); });
 }
 // A gauge with its word and its rows below it, or beside it where the card is wide and low. In a narrow and low one the rows are only behind the pointer.
 function gauge(g, x, y, w, h, below) {
@@ -140,7 +145,7 @@ function tiles(x, y, w, h) {
   const plan = d.scheduled, tw = (w - 14) / 2, th = plan ? (h - LINE() - 28) / 2 : (h - 14) / 2, goal = "of " + num(d.target_day), size = f * 1.4;
   [["Today so far", num(d.today), goal], ["By midnight, at this pace", num(d.by_midnight), goal], ["A session makes", d.each ?? "-", "an hour, usually " + d.usual], ["Fixes in this hour", d.last ? Math.round((d.fixes / d.last) * 100) + "%" : "-", d.fixes + " of " + num(d.last)]].forEach(([a, n, o], i) => {
     const tx = x + (i % 2) * (tw + 14), ty = y + (i >> 1) * (th + 14 + (plan ? LINE() + 14 : 0)), at = 27 + textWidth(String(n), size, 700); card(tx, ty, tw, th);
-    say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); say(o, tx + at, ty + 6 + f * 1.44, { width: Math.max(30, tw - at - 12), maxLines: 1 });
+    say(a, tx + 18, ty + 6, { width: tw - 30, maxLines: 1, fontSize: f * 0.86 }); say(n, tx + 17, ty + 6 + f * 1.05, { fontSize: size, fontWeight: 700, fill: INK }); const room = Math.max(30, tw - at - 14); say(o, tx + at, ty + 6 + f * 1.44, { width: room + 2, maxLines: 1, fontSize: fits(o, f, 400, room) });
   });
   if (!plan) return;
   // The accepted work by itself, without the commits that are made already.
@@ -228,7 +233,7 @@ function head(W, right, o = {}) {
 let buttons = [];
 // The hour over the day, and beside it the day adding up where there is room for both. In a low one without words and hours. Gives where its points are.
 function drawStrip([W, H]) {
-  const both = d.sums && d.last != null && H >= 100 && W >= 900, more = both ? drawSums(W / 2, W, H) : [];
+  const both = d.sums && d.last != null && H >= 100 && band(W).charts == 2, more = both ? drawSums(W / 2, W, H) : [];
   return drawPace([both ? W / 2 : W, H], both ? W - 14 : 0, more);
 }
 const dotted = ([x, y, ...words]) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, words });
@@ -249,12 +254,12 @@ function drawSums(x0, W, H) {
     [...p, ...words(n, clock(d.at)), "older work that came to main today: " + num(s.older)]];
 }
 function drawPace([W, H], end, more) {
-  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = !back && !kept && (!!d.failed || present(d) - d.at > 900), since = day(d.at) == day(present(d)) ? clock(d.at) : day(d.at); f = 22;
+  const low = H < 100, c = COLOUR[d.word], left = low ? 150 : 128, right = W - 14, t = low ? 8 : 26, b = low ? H - 8 : H - 30, old = !back && !kept && (!!d.failed || present(d) - d.at > 900), from_ = since(); f = 22;
   if (d.last == null) { say(d.word, 14, H / 2 - 18, { fontSize: 26, fontWeight: 700, fill: c }); return { at: d.at, old, left, right, top: t, bottom: b, points: [], number: { left: 0, right: W, words: [d.word, d.why ?? ""] } }; }
-  const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + since : "of " + d.target_hour;
+  const goal = d.target_full, top = Math.max(goal, ...d.pace, ...d.pace_yesterday) * 1.04, X = q => left + (q / 96) * (right - left), Y = v => b - (v / top) * (b - t), last = d.pace.length - 1, state = old ? "old, " + from_ : "of " + d.target_hour;
   if (low) {
     const x = 20 + textWidth(num(d.last), d.last > 999 ? 28 : 40, 700); say(num(d.last), 14, H / 2 - 27, { fontSize: d.last > 999 ? 28 : 40, fontWeight: 700, fill: c });
-    if (old) { say("old,", x, H / 2 - 21, { fontSize: 17, fill: RED }); say(since, x, H / 2 - 1, { fontSize: 17, fill: RED }); }  // on one line the time would be cut off
+    if (old) { say("old,", x, H / 2 - 21, { fontSize: 17, fill: RED }); say(from_, x, H / 2 - 1, { fontSize: 17, fill: RED }); }  // on one line the time would be cut off
     else say(state, x, H / 2 - 8, { fontSize: 18, fill: DIM, width: 70, maxLines: 1 });
   }
   else {
@@ -269,12 +274,21 @@ function drawPace([W, H], end, more) {
   out.push(circle({ x: p[0], y: p[1], r: low ? 5 : 7, fill: INK, stroke: PURPLE, strokeWidth: 3 }));
   const points = d.pace_yesterday.map((was, i) => i < last ? [X(i), Y(d.pace[i]), quarter(i), "commits: " + num(d.pace[i]), "yesterday: " + num(was), "target: " + num(goal)] : [X(i), Y(was), quarter(i), "yesterday: " + num(was), "target: " + num(goal), "today: not yet"]).filter(q => q[0] < p[0] - 1 || q[0] > p[0] + 1);
   points.push([p[0], p[1], clock(d.at), "commits: " + num(d.last), "yesterday: " + num(d.yesterday), "target: " + num(goal)]); points.sort((a, b) => a[0] - b[0]);
-  return { at: d.at, old, state, left, right: end || right, top: t, bottom: b, points: [...points.map(([x, y, when, ...words]) => [x, y, "The hour until " + when, ...words]), ...more].sort((a, b) => a[0] - b[0]).map(dotted), number: { left: 0, right: left - 8, words: [old ? "The hour until " + since + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } };
+  return { at: d.at, old, state, left, right: end || right, top: t, bottom: b, points: [...points.map(([x, y, when, ...words]) => [x, y, "The hour until " + when, ...words]), ...more].sort((a, b) => a[0] - b[0]).map(dotted), number: { left: 0, right: left - 8, words: [old ? "The hour until " + from_ + ", " + ago(present(d) - d.at) + " ago" : "The last 60 minutes", ...(d.failed ? [d.failed] : []), ...sums()] } };
 }
 // What stands behind the number of the last 60 minutes.
 function sums() { const off = d.last - d.target_hour; return ["commits: " + num(d.last), "target: " + num(d.target_hour) + (off < 0 ? ", " + num(-off) + " are missing" : ", " + num(off) + " more"), "the hour before: " + num(d.before) + ", " + d.before_says[0], "yesterday at this time: " + num(d.yesterday) + ", " + d.yesterday_says[0], "of them fixes: " + d.fixes]; }
-function draw() {
-  if (strip) { out = []; if (d) { writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify(drawStrip(strip))); stage.add(...out); d = null; } return; }
+// What is drawn of old numbers. A 0 in them was true at its time, such as in the night, and would stand here as one of now until the count is through: so it isn't shown. How many work at this very moment is no longer known either.
+const since = () => day(d.at) == day(present(d)) ? clock(d.at) : day(d.at);
+function honest() {
+  if (!d || back || kept || !(d.failed || present(d) - d.at > 180) || d.last == null) return d;
+  const now = { ...d, agents: null, sessions: d.sessions || null }; if (d.last) return now;
+  const why = d.failed ?? "the last numbers are of " + since();
+  return { ...now, last: null, sessions: null, word: d.failed || wrong ? "Unknown" : "Counting", why, cause: "Unknown", cause_lines: [why], short: why };
+}
+function draw() { const all = d; d = honest(); paint(); d = strip ? null : all; }
+function paint() {
+  if (strip) { out = []; if (d) { writeText(args.find(a => a.startsWith("points=")).slice(7), JSON.stringify(drawStrip(strip))); stage.add(...out); } return; }
   const W = stage.width, H = stage.height, large = W >= 2000; if (args.includes("typing")) stage.typing = !!form; out = []; spots = []; buttons = []; f = large ? 25 : 22;
   const show = () => { const old = stage.children.filter(c => c.id != "tip"); stage.add(...out); if (old.length) stage.remove(...old); tip.toFront(); aim(); };
   if (rep) { drawReport(W, H); return show(); }
@@ -291,16 +305,16 @@ function draw() {
 
 // The Floor's charts, the 3 gauges, what holds it up, and then the lists, each only where it has room.
 function layout(w, end) {
-  const x = 16, known = d.last != null, two = w >= 1268, beside = w >= 900, all = [commitsGauge(), agentsGauge(), costGauge()], third = (w - 28) / 3, line = f * 2.1; let y = TOP;
+  const x = 16, known = d.last != null, { gauges: each, panels, lists } = band(w), two = panels == 2, beside = each == 3, all = [commitsGauge(), agentsGauge(), costGauge()], third = (w - 28) / 3, line = f * 2.1; let y = TOP;
   // In a low pane the gauges get lower first, then the charts go, and then a gauge.
-  const room = end - y - line - 14, most = beside ? (two ? f * 18.2 : 312) : 3 * 186 - 14, least = beside ? f * 13.5 : most, top = [beside ? (two ? 190 : 170) : 310, ...(beside ? [] : [130])].find(h => room - h - 14 >= least) ?? 0;
+  const room = end - y - line - 14, most = beside ? Math.min(f * 18.2, (third - 96) / 2 + f * 7.5 + 52) : 3 * 186 - 14, least = beside ? f * 13.5 : most, top = [beside ? (two ? 190 : 170) : 310, ...(beside ? [] : [130])].find(h => room - h - 14 >= least) ?? 0;
   const gauges = Math.min(most, room - (top && top + 14)), count = beside ? 3 : Math.max(1, Math.min(3, Math.floor((gauges + 14) / 186))), gh = beside ? gauges : 172;
   if (top == 130) { card(x, y, w, top); points(x, y, top, placed(x, y, () => drawPace([w, top], 0, []))); } else if (top) charts(x, y, w, top);
   if (top) y += top + 14;
   all.slice(0, count).forEach((g, i) => beside ? gauge(g, x + i * (third + 14), y, third, gh) : gauge(g, x, y + i * (gh + 14), w, gh, true)); y += (beside ? gh : count * 186 - 14) + 14;
   if (y + line <= end) cause(x, y, w, line); y += line + 14; if (!known) return;
   const th = f * 6 + 26 + (d.scheduled ? LINE() + 14 : 0), n = Math.max(1, d.waits?.length ?? 1), list = (n, least, most) => ({ least: listed(Math.max(1, Math.min(n, least))), rows: listed(Math.max(1, Math.min(n, most))) });
-  if (!two) return y + 100 < end && column([d.waits?.length && { rank: 1, ...list(n, 2, 4), draw: waits }, { rank: 2, least: th, draw: tiles }, d.not_on_main && { rank: 3, ...list(d.not_on_main.length, 2, 4), draw: notMain }, { rank: 4, ...list(d.projects.length, 3, 99), fills: true, draw: projects }], x, w, y, end);
+  if (!two) return y + 100 < end && column([d.waits?.length && { rank: 1, ...list(n, 2, 4), draw: waits }, d.at_work && { rank: 2, least: f * 8, most: f * 14, grows: true, draw: sessions }, { rank: 3, least: th, draw: tiles }, d.not_on_main && { rank: 4, ...list(d.not_on_main.length, 2, 4), draw: notMain }, { rank: 5, ...list(d.projects.length, 3, 99), fills: true, draw: projects }], x, w, y, end);
   // The sessions are as high as the numbers and who waits beside them.
   const half = (w - 14) / 2, right = x + half + 14, rows = Math.min(n, 5, Math.floor((end - y - th - 14 - HEAD() - 10) / ROW() + 0.01)), wh = rows > 0 ? listed(rows) : 0, h = th + (wh ? wh + 14 : 0);
   if (y + th > end) return; tiles(x, y, half, th); if (wh) waits(x, y + th + 14, half, wh); if (d.at_work) sessions(right, y, half, h); y += h + 14;
@@ -309,7 +323,7 @@ function layout(w, end) {
   const open = d.not_on_main, rest = end - y, want = open ? listed(Math.max(1, Math.min(7, open.length))) : 0, fit = Math.min(want, listed(Math.max(0, rowsIn(rest - 14 - listed(3)))));
   if (!open) { projects(x, y, half, rest); landed(right, y, half, rest); }
   else if (fit >= Math.min(want, listed(4))) { projects(x, y, half, rest); notMain(right, y, half, fit); landed(right, y + fit + 14, half, rest - fit - 14); }
-  else if (w >= 1500) [projects, notMain, landed].forEach((list, i) => list(x + i * (third + 14), y, third, rest));
+  else if (lists == 3) [projects, notMain, landed].forEach((list, i) => list(x + i * (third + 14), y, third, rest));
   else { projects(x, y, half, rest); notMain(right, y, half, rest); }
 }
 
