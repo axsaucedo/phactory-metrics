@@ -109,6 +109,8 @@ def repositories(now, days=8):
         if ".git" in folders:
             found.append(folder)
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
+    if not found and kept and kept["work"] == WORK and kept["active"]:  # as with a disk that is not there now
+        raise OSError(f"{WORK} has no repositories any more")
     # A copy has the same commits, and the project itself is to give them its name.
     found.sort(key=lambda r: (is_copy(r), r))
     since = now - days * DAY
@@ -122,7 +124,7 @@ def repositories(now, days=8):
 def owner():
     """The addresses that you commit with."""
     r = subprocess.run(["git", "-C", "/", "config", "--global", "--get-all", "user.email"], capture_output=True, text=True)
-    if r.returncode not in (0, 1):  # 1 is that there is none
+    if r.returncode not in (0, 1) or r.returncode and r.stderr:  # 1 is that there is none, and with a warning that a file is closed
         raise OSError("git's settings cannot be read")
     return r.stdout.split() + lines("me")  # further ones, as the one that GitHub gives out
 
@@ -135,7 +137,10 @@ def says(r):
         return [], []
     kept = LOGS.get(r)
     if not kept or kept[0] != now or len(kept) < 3:
-        said = [l.split(" ", 1) for l in (git(r, "config", "--get-regexp", r"^(user\.email|remote\..*\.url)$") or "").split("\n") if " " in l]
+        got = subprocess.run(["git", "--git-dir", r + "/.git", "config", "--get-regexp", r"^(user\.email|remote\..*\.url)$"], capture_output=True, text=True, errors="replace")
+        if got.returncode not in (0, 1):  # not kept, so it is asked again
+            return ([], []) if not kept or len(kept) < 3 else (kept[1], kept[2])
+        said = [l.split(" ", 1) for l in got.stdout.split("\n") if " " in l]
         there = [re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", v) for k, v in said if k != "user.email"]
         kept = LOGS[r] = [now, [v for k, v in said if k == "user.email"], [m[1].lower() for m in there if m]]
     return kept[1], kept[2]
