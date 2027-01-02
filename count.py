@@ -101,7 +101,11 @@ def repositories(now, days=8):
     if kept and kept["work"] == WORK and 0 <= clock() - kept["at"] < HOUR and all(map(os.path.isdir, kept["active"])):
         return [r for r in kept["active"] if not left_out(r)]
     found = []
-    for folder, folders, _ in os.walk(WORK):
+
+    def stop(e):  # os.walk says nothing of a folder that it cannot read, and all its commits would be missing for an hour. One that is closed or gone below the first is passed over
+        if e.filename == WORK or not isinstance(e, (PermissionError, FileNotFoundError, NotADirectoryError)):
+            raise OSError(f"{e.filename} cannot be read")
+    for folder, folders, _ in os.walk(WORK, onerror=stop):
         if ".git" in folders:
             found.append(folder)
         folders[:] = [f for f in folders if f not in SKIP and "backup" not in f]
@@ -117,8 +121,10 @@ def repositories(now, days=8):
 
 def owner():
     """The addresses that you commit with."""
-    mine = (git(HERE, "config", "--global", "--get-all", "user.email") or "").split()
-    return mine + lines("me")  # further ones, as the one that GitHub gives out
+    r = subprocess.run(["git", "-C", "/", "config", "--global", "--get-all", "user.email"], capture_output=True, text=True)
+    if r.returncode not in (0, 1):  # 1 is that there is none
+        raise OSError("git's settings cannot be read")
+    return r.stdout.split() + lines("me")  # further ones, as the one that GitHub gives out
 
 
 def says(r):
@@ -422,10 +428,10 @@ def sessions_now():
     """What ph says of each session at this moment, or None."""
     kept = os.environ.get("METRICS_LS")
     if kept:
-        return read(kept)
+        return read(kept) or None
     try:
         r = subprocess.run(["ph", "ls", "--json"], capture_output=True, text=True, timeout=10)
-        return json.loads(r.stdout)
+        return json.loads(r.stdout) or None  # none at all is a ph that has only begun
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
 
