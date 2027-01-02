@@ -65,8 +65,8 @@ JOBS := 4
 SIDE := setup files lint look now against_git cost report strip signs slower keys
 OTHERS := setup.sh now.test install.sh clean.py speed.py
 RESULTS := $(CURDIR)/tmp/test-all
-RUN_setup = out=$$(checks/setup.sh); echo "$$out"; ! echo "$$out" | grep -q "^missing"
-RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(SIDE:%=%.py) " in *" $$f "*) ;; *) echo "WRONG checks/$$f is no part of make test-all and has no reason"; exit 1;; esac; done
+RUN_setup = out=$$(checks/setup.sh); code=$$?; echo "$$out"; [ $$code = 0 ] && ! echo "$$out" | grep -q "^missing"
+RUN_files = for f in $$(ls checks | grep -v __pycache__); do case " $(OTHERS) $(SIDE:%=%.py) " in *" $$f "*) ;; *) echo "WRONG checks/$$f is no part of make test-all and has no reason"; exit 1;; esac; done; echo "each file in checks/ has its place"
 RUN_lint = $(MAKE) lint
 # Its rule, with made-up times. What it prints has lines that begin with WRONG on purpose, and those would be counted.
 RUN_slower = said=$$(checks/slower.py test) && echo "ok    the rule of slower.py" || { echo "$$said"; exit 1; }
@@ -81,12 +81,12 @@ test-all:
 	[ $$none = 0 ] || [ $$worst != 0 ] || worst=1; \
 	echo "test-all: $$good parts passed, $$bad failed, $$none did not run. $$(cat "$(RESULTS)"/*.log | grep -c "^ok ") checks are ok, $$(cat "$(RESULTS)"/*.log | grep -c "^WRONG ") wrong. The speed isn't in it: make slower"; exit $$worst
 
-# One part, which is the file of its name in checks/ if nothing else is said above. What it says goes into a file, and all of it is shown if it fails.
+# One part, which is the file of its name in checks/ if nothing else is said above. What it says goes into a file, and all of it is shown if it fails. One that says nothing has checked nothing, so it fails too.
 part-%:
-	@( $(or $(RUN_$*),checks/$*.py) ) > "$(RESULTS)/$*.log" 2>&1; code=$$?; [ $$code = 0 ] && echo "passed  $*" || { echo "FAILED  $*, with $$code:"; cat "$(RESULTS)/$*.log"; }; echo $$code > "$(RESULTS)/$*.code"
+	@( $(or $(RUN_$*),checks/$*.py) ) > "$(RESULTS)/$*.log" 2>&1; code=$$?; [ $$code != 0 ] || grep -q . "$(RESULTS)/$*.log" || { echo "it said nothing" > "$(RESULTS)/$*.log"; code=1; }; [ $$code = 0 ] && echo "passed  $*" || { echo "FAILED  $*, with $$code:"; cat "$(RESULTS)/$*.log"; }; echo $$code > "$(RESULTS)/$*.code"
 
 look:
-	@$(REAL) mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test | ./now demo test ground
+	@$(REAL) mkdir -p $(LOOK) && sed 's#shot #shot $(LOOK)/#' checks/now.test > $(LOOK)/now.test && ./now demo test ground < $(LOOK)/now.test
 
 film:
 	@docs/film.py
