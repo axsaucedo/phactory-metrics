@@ -38,4 +38,8 @@ shot edge.png
 hints
 size 60x41
 wait 300
+expect text "Sessions"
+size 60x43
+wait 300
+expect text "Sessions"
 expect text "Not on main yet"

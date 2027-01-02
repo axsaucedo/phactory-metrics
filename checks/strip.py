@@ -150,6 +150,14 @@ r = strip(608, 231, E2D="/usr/bin/false")
 check("an engine that fails is said in one line, and the last strip stays", (r.returncode, r.stderr.count("\n"), len(read()[0])), (1, 1, 608 * 231 * 4))
 check("nothing half is left", sorted(f for f in os.listdir(BOX) if f.count(".") > 1), [])
 
+# In the night, or in hours of rest, the chart stays while it counts, and no old 0 stands on it after 15 minutes.
+for by in (200, 300, 1000):
+    with open(BOX + "/data/now.json", "w") as f:
+        json.dump({**now, "last": 0, "word": "Stopped", "at": now["at"] - by}, f)
+    strip(608, 231, out="night", METRICS_WORK=BOX + "/nowhere", METRICS_DATA=BOX + "/data")
+    d = read("night")[1]
+    check(f"no commit in the hour, {by} seconds ago: the chart is there", (len(d["points"]) > 95, "Counting" in str(d)), (True, False))
+
 # The head of the whole screen, one cell wider each time: "t target" comes once there is room beside the time, and never lies on it.
 with open(BOX + "/data/now.json", "w") as f:
     json.dump(now, f)
@@ -157,6 +165,34 @@ r = subprocess.run([ROOT + "/now", "demo", "test", BOX + "/data/now.json"], inpu
 said = r.stdout.split("\n")
 there = sum(l.endswith('"t target"') and not l.startswith("hint") for l in said)
 check("the target's key stands in the head only where there is room", (r.returncode, 0 < there < 20, [l for l in said if "stand on each other" in l and "t target" in l]), (0, True, []))
+
+# Each chart and each gauge of the screen stays down to a narrow pane, and no letter of them gets too small to read.
+parts = {"the hour": "target ", "the day adding up": "on main", "commits": "Commits", "agents": "Agents at work", "cost": "Cost per commit", "sessions": "Sessions"}
+for n in (120, 80, 65, 50, 38, 28):
+    r = subprocess.run([ROOT + "/now", "demo", "test", "floor"], input=f"size {n}x47\nwait 100\ntexts\nhints\n", capture_output=True, text=True)
+    check(f"{n} columns: no chart and no gauge is missing", (r.returncode, [k for k, v in parts.items() if f'"{v}' not in r.stdout]), (0, []))
+
+# An old 0 is no number of now. It was true in the night, and the screen shows it until its own count is through. An old number that isn't 0 stays, with its time.
+night = {"last": 0, "before": 0, "yesterday": 0, "today": 0, "word": "Stopped", "agents": {"now": 0, "rest": 3}, "sums": {**now["sums"], "all": [0] * len(now["sums"]["all"]), "main": [0] * len(now["sums"]["main"])}}
+slow = BOX + "/slow"  # a count that takes its time, as on a busy Mac
+os.makedirs(slow)
+with open(slow + "/python3", "w") as f:
+    f.write("#!/bin/sh\nexec sleep 20\n")
+os.chmod(slow + "/python3", 0o755)
+live = {k: v for k, v in env.items() if k != "METRICS_NOW"} | {"PATH": slow + ":" + os.environ["PATH"]}
+for what, by, more, zeros, there in (("of an hour ago", 3600, night, False, "Counting"), ("of just now", 10, night, True, "Stopped"), ("of an hour ago that aren't 0", 3600, {}, False, now["word"])):
+    with open(BOX + "/data/now.json", "w") as f:
+        json.dump({**now, **more, "at": int(time.time()) - by}, f)
+    r = subprocess.run([engine, "test", ROOT + "/now.js", f"data={BOX}/data", "floor"], env=live, input="size 65x47\nwait 300\ntexts\n", capture_output=True, text=True)
+    words = [l.split(" ", 1)[1].strip('"') for l in r.stdout.split("\n") if '"' in l]
+    gauges = words[words.index("Commits"):words.index("Cost per commit")] if "Commits" in words else []
+    check(f"numbers {what}: a 0 is {'shown' if zeros else 'not shown'} as the number of a gauge, and it says {there}", ("0" in gauges, there in gauges), (zeros, True))
+
+# Old numbers say nothing of who waits now, also behind Enter.
+with open(BOX + "/data/now.json", "w") as f:
+    json.dump({**now, "waits": [], "at": int(time.time()) - 3600}, f)
+r = subprocess.run([engine, "test", ROOT + "/now.js", f"data={BOX}/data", "floor"], env=live, input="size 65x47\nwait 300\ntexts\nkey Enter\nwait 300\ntexts\n", capture_output=True, text=True)
+check("an hour old: nobody waits is not said, and Enter says from when", [w in r.stdout for w in ("nobody waits", '"Nobody"', "counted at ")], [False, False, True])
 
 shutil.rmtree(BOX)
 print("all right" if not failed else f"{failed} wrong")
