@@ -2,7 +2,7 @@
 //   e2d now.js              live
 //   e2d now.js FILE         one file of numbers
 //   ground                  on a dark ground, for pictures
-//   floor                   as a screen of the Phactory Floor: Backspace leads back to it
+//   floor                   as a screen of the Phantom Floor: Backspace leads back to it
 //   typing                  the engine shows the Floor's row of keys, and wants to know when letters are typed into a field
 //   strip=WxH points=FILE   the pace alone, as a strip for the top of the Floor, and where its points are. strip.py calls it
 //   data=FOLDER demo        with made-up numbers, whose clock stands still
@@ -217,7 +217,7 @@ const TOP = 46, FOOT = floor ? 6 : 40;  // on the Floor the row of keys that all
 // The views, by a number each. They stand at the head, since the letters belong to the screens of the Floor.
 const VIEWS = [["1", "now"], ["2", "day"], ["3", "week"], ["4", "month"]];
 function head(W, right, o = {}) {
-  let x = 20; if (W > 900) { say("Phactory Metrics", x, 9, { fontSize: 26, fontWeight: 700, fill: INK }); x += textWidth("Phactory Metrics", 26, 700) + 40; }
+  let x = 20; if (W > 900) { say("Phantom Metrics", x, 9, { fontSize: 26, fontWeight: 700, fill: INK }); x += textWidth("Phantom Metrics", 26, 700) + 40; }
   VIEWS.forEach(([k, name], i) => {
     const on = (rep?.kind ?? "now") == name, w = textWidth(k + " " + name, 22, 650) + 20; if (on) out.push(rect({ x: x - 10, y: 7, width: w, height: 32, radius: 9, fill: fade(PURPLE, 0.32) }));
     out.push(text({ x, y: 10, fontSize: 22, text: [{ text: k, fill: BLUE, fontWeight: 650 }, { text: " " + name, fill: on ? INK : DIM, fontWeight: on ? 650 : 400 }] })); buttons.push({ x: x - 10, y: 0, width: w, height: 44, key: k }); x += w + 6;

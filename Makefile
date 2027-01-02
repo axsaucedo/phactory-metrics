@@ -10,7 +10,7 @@ help:
 	@echo "make setup            say what is there and what is missing"
 	@echo "make demo             the screen with made-up numbers, all keys work"
 	@echo "make run WORK=~/code  the screen with your own, from the folder that has your repositories"
-	@echo "make install          the program phactory-metrics into ~/.local/bin, so that the Phactory Floor finds it. BIN=... for another folder"
+	@echo "make install          the program phantom-metrics into ~/.local/bin, so that the Phantom Floor finds it. BIN=... for another folder"
 	@echo "make uninstall        takes it away again"
 	@echo "make test             all checks, about a minute"
 	@echo "make speed            from a key or a move of the pointer to the first change, at most 100 ms"

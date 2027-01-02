@@ -38,7 +38,7 @@ jobs:
           echo "79143d3b408f7034f90b7cf59af2276de09ef8a4c2f1a28e4c99581b249d3107  $HOME/nvim.tar.gz" | shasum -a 256 -c -
           tar -xzf ~/nvim.tar.gz -C ~ && ln -sf ~/nvim-macos-arm64/bin/nvim /opt/homebrew/bin/nvim
           nvim --version | head -1
-          ph=$(git ls-remote https://github.com/axsaucedo/phactory.git refs/heads/main | cut -f1)
+          ph=$(git ls-remote https://github.com/axsaucedo/phantom-factory.git refs/heads/main | cut -f1)
           [ -n "$ph" ] || { echo "GitHub names no main of ph"; exit 1; }
           echo "ph=$ph" >> "$GITHUB_OUTPUT"
         id: programs
@@ -51,25 +51,25 @@ jobs:
       - if: steps.ph.outputs.cache-hit != 'true'
         run: |
           git init --quiet ~/ph-source && cd ~/ph-source
-          git fetch --quiet --depth 1 https://github.com/axsaucedo/phactory.git ${{ steps.programs.outputs.ph }}
+          git fetch --quiet --depth 1 https://github.com/axsaucedo/phantom-factory.git ${{ steps.programs.outputs.ph }}
           git checkout --quiet FETCH_HEAD
           make build
           mkdir -p ~/ph/target/release && cp target/release/ph ~/ph/target/release/
       - run: echo "$HOME/ph/target/release" >> "$GITHUB_PATH"
-      # phactory-metrics draws with 2 programs of ours, built from their public main in the same way.
-      - if: github.repository == 'axsaucedo/phactory-metrics'
+      # phantom-metrics draws with 2 programs of ours, built from their public main in the same way.
+      - if: github.repository == 'axsaucedo/phantom-metrics'
         id: draws
         run: |
           for p in phantom-engine phantom-charts; do git clone --quiet --depth 1 https://github.com/axsaucedo/$p.git ~/$p; done
           echo "at=$(git -C ~/phantom-engine rev-parse HEAD)-$(git -C ~/phantom-charts rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "$HOME/drawn" >> "$GITHUB_PATH"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.repository == 'axsaucedo/phactory-metrics'
+        if: github.repository == 'axsaucedo/phantom-metrics'
         id: drawn
         with:
           path: ~/drawn
           key: drawn-${{ steps.draws.outputs.at }}
-      - if: github.repository == 'axsaucedo/phactory-metrics' && steps.drawn.outputs.cache-hit != 'true'
+      - if: github.repository == 'axsaucedo/phantom-metrics' && steps.drawn.outputs.cache-hit != 'true'
         run: |
           make -C ~/phantom-engine setup build && make -C ~/phantom-charts build
           mkdir -p ~/drawn && cp ~/phantom-engine/tmp/target/release/e2d ~/phantom-charts/target/release/charts ~/drawn/

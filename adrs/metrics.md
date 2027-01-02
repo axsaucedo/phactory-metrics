@@ -42,7 +42,7 @@ Commits followed the number of sessions at work closely when it was measured. So
 
 **The limit:** more sessions went with more commits, but that does not prove that they caused them. Why a session is slow the screen cannot say, since nothing records the wait for a build.
 
-## 4. A program of its own, and a screen of the Phactory Floor
+## 4. A program of its own, and a screen of the Phantom Floor
 
 It runs alone in any pane, and the Floor opens it as one of its screens: it lends its pane to `now floor`, and has it back when that ends. Backspace goes one step back, and from the first screen to the Floor. The views have numbers and stand at the head, since the letters lead to the other screens of the Floor. It has no foot there: the row of keys that all those screens share comes from the engine. However many screens are open, there is one count a minute. It is not a second plugin, since that would need a second place, a second set of keys and a second switch.
 

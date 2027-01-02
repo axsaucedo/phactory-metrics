@@ -120,7 +120,7 @@ try:
     until("Escape goes back to now and does not end it", lambda: panes()["now"]["exit"] == "", 2)
     ph("send", "now", "q")
     until("q ends it", lambda: "now" not in panes() or panes()["now"]["exit"] != "", 5)
-    # As a screen of the Phactory Floor: lent its pane, and back in it afterwards
+    # As a screen of the Phantom Floor: lent its pane, and back in it afterwards
     def lent():
         """A shell that lends its pane to the screen, and says how it ended."""
         ph("new", "-n", "floor", "/bin/sh", "-c", f"{ROOT}/now floor; echo it ended with $?; read x")
@@ -168,7 +168,7 @@ try:
     until("without the engine it says no, and floor one line", lambda: [r.returncode for r in without] == [1, 1] and without[0].stderr == "" and without[1].stderr.count("\n") == 1, 1)
     # The program that make install puts elsewhere, into a folder with a blank and a quote in its name
     put_in = lambda *more: subprocess.run([ROOT + "/checks/install.sh", far + "/it's a bin", *more], capture_output=True, text=True)
-    program = far + "/it's a bin/phactory-metrics"
+    program = far + "/it's a bin/phantom-metrics"
     until("make install puts a program there that runs this now, twice too", lambda: [put_in().returncode, put_in().returncode, subprocess.run([program, "can"], cwd="/", env=env).returncode] == [0, 0, 0], 1)
     until("and takes it away", lambda: put_in("remove").returncode == 0 and not os.path.exists(program), 1)
     with open(program, "w") as f:

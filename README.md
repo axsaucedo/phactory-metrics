@@ -1,6 +1,6 @@
-# phactory-metrics
+# phantom-metrics
 
-A screen in the terminal that says how your coding agents do **now**: are the last 60 minutes on target, are they faster than the hour before, and what holds them up. It counts commits from git, and the sessions at work from the log of [phactory](https://github.com/axsaucedo/phactory), a terminal multiplexer for agents.
+A screen in the terminal that says how your coding agents do **now**: are the last 60 minutes on target, are they faster than the hour before, and what holds them up. It counts commits from git, and the sessions at work from the log of [phantom-factory](https://github.com/axsaucedo/phantom-factory), a terminal multiplexer for agents.
 
 ![The screen with made-up numbers: the gauge, a new target, who waits, three hours back, the numbers at the pointer, and the reports for a day, a week and a month](docs/film.webp)
 
@@ -10,7 +10,7 @@ A screen in the terminal that says how your coding agents do **now**: are the la
 - git and Python 3. Xcode's command line tools have both.
 - [phantom-engine](https://github.com/axsaucedo/phantom-engine), the 2D engine that draws the screen, built in a folder beside this one. Its program is called `e2d`. Building it needs [Rust](https://rustup.rs).
 - For the reports, [phantom-charts](https://github.com/axsaucedo/phantom-charts), built beside it too. Without it the screen works, and the reports say what is missing.
-- phactory, for the sessions. Without it the commits are right, and so is the word below the gauge, such as "On target" or "Behind", and what holds you up is "Unknown".
+- phantom-factory, the program `ph`, for the sessions. Without it the commits are right, and so is the word below the gauge, such as "On target" or "Behind", and what holds you up is "Unknown".
 
 ## Try it
 
@@ -19,14 +19,14 @@ git clone https://github.com/axsaucedo/phantom-engine
 make -C phantom-engine setup build    # once: fetches the engine's parts, and takes some minutes
 git clone https://github.com/axsaucedo/phantom-charts
 make -C phantom-charts setup build    # for the reports, keys 2 to 4
-git clone https://github.com/axsaucedo/phactory-metrics
-cd phactory-metrics
+git clone https://github.com/axsaucedo/phantom-metrics
+cd phantom-metrics
 make setup             # says what is there and what is missing. Only what it calls needed stops the screen
 make demo              # made-up numbers, and all keys work
 make run WORK=~/code   # your own: the folder that has your repositories
 ```
 
-The first count can take half a minute, and then one a minute takes a few seconds. In phactory, give it a pane that comes back by itself after a restart:
+The first count can take half a minute, and then one a minute takes a few seconds. In ph, give it a pane that comes back by itself after a restart:
 
 ```sh
 ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
@@ -45,7 +45,7 @@ ph new -n now --env METRICS_WORK="$HOME/code" -- /bin/sh "$PWD/now"
 
 The pointer shows the numbers of what is under it: a moment of the two charts, a gauge, a project, a bar of a report. In a terminal that does not tell the moves of the pointer, a click does. `./report.py week` prints a report into the terminal, and `./report.py week > ~/week.txt` writes it as letters into a file. `day` and `month` work too.
 
-In [phactory-floor](https://github.com/axsaucedo/phactory-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew when the numbers are older than four minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phactory-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
+In [phantom-floor](https://github.com/axsaucedo/phantom-floor) it is one of the screens: `s` opens it, and Backspace leads back. The pace of the day can also stand at the very top of the Floor as a strip, which `./now strip 1200 100 tmp/pace` draws, 1200 by 100 pixels, into `tmp/pace.rgba`, with the places of its points in `tmp/pace.json`. It counts anew when the numbers are older than four minutes. Run `make install` once, so that the Floor finds it wherever the two folders lie. That puts a small program, `phantom-metrics`, into `~/.local/bin`, and `make uninstall` takes it away.
 
 ## Signs that something holds the work up
 
@@ -78,7 +78,7 @@ Only commits with your own addresses count: those of your git settings, and furt
 - `checks/strip.py`: 55 checks of the strip: its size, its points and its fill against its own pixels, and when it counts. One is of the head of the screen in 20 widths.
 - `checks/signs.py`: 64 checks. It makes up each sign of `signs.py` and looks what is told, and that nothing is told without one.
 - `checks/against_git.py`: 28 checks. The day adding up against plain git and git's own list of when main moved. With `--real` it compares your own last 7 days.
-- `checks/keys.py`: 29 checks. It plays the keys in a phactory of its own, and needs `ph`.
+- `checks/keys.py`: 29 checks. It plays the keys in a ph of its own.
 
 `make test-all` runs these and the pictures, up to 4 side by side, and `make lint` runs ruff and shellcheck. Both have to be green before a merge. After a change of `now.js` or `count.py` also `make slower` on GitHub.
 

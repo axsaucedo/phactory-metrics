@@ -1,4 +1,4 @@
-# Working in phactory-metrics
+# Working in phantom-metrics
 
 A screen in the terminal that says how coding agents do now, and the reports behind it. `count.py` counts, `cost.py` counts what Claude Code and Copilot used, `now.js` draws, `report.py` makes the reports.
 

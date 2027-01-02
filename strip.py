@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pace over the day as a strip, for the top of the Phactory Floor. now strip WIDTH HEIGHT OUT calls it.
+"""The pace over the day as a strip, for the top of the Phantom Floor. now strip WIDTH HEIGHT OUT calls it.
 
 It writes OUT.rgba, WIDTH times HEIGHT pixels with a clear ground, and OUT.json, where the points are and what stands behind them. At
 once from the numbers that are there, and if they are older than 240 seconds it counts and writes both again. Each is swapped in whole.
