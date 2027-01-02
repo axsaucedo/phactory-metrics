@@ -1,7 +1,7 @@
 #!/bin/sh
 # How your coding agents do now, in this terminal. q ends it.
 #   now         live
-#   now floor   as a screen of the Phactory Floor: Backspace leads back to it
+#   now floor   as a screen of the Phantom Floor: Backspace leads back to it
 #   now strip WIDTH HEIGHT OUT    the pace as a strip for the top of the Floor, into OUT.rgba and OUT.json
 #   now can     whether all that it needs is there, by its exit code
 #   now demo    with made-up numbers, all keys work

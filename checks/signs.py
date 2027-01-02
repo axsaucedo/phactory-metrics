@@ -53,7 +53,7 @@ def told(steps, seen=None, stop=0, send=False, rests=0, slow=0, notes=False, not
                 with open(box + "/signs.log") as f:
                     out.append(f.read().strip())
             else:
-                out.append(open(box + "/heard").read().strip().removeprefix("Trial, all made up. From phactory-metrics: ") if os.path.exists(box + "/heard") else "")
+                out.append(open(box + "/heard").read().strip().removeprefix("Trial, all made up. From phantom-metrics: ") if os.path.exists(box + "/heard") else "")
         return out
     finally:
         shutil.rmtree(box)

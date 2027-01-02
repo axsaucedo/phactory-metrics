@@ -219,7 +219,7 @@ def text(signs, keys):
 
 def notify(words, sound, title="Work is held up"):
     try:
-        r = subprocess.run(["terminal-notifier", "-title", ("Trial: " if MADE_UP else "") + title, "-subtitle", "phactory-metrics", "-message", words, "-group", "phactory-metrics"]
+        r = subprocess.run(["terminal-notifier", "-title", ("Trial: " if MADE_UP else "") + title, "-subtitle", "phantom-metrics", "-message", words, "-group", "phantom-metrics"]
                            + ["-sound", "Glass"] * sound, capture_output=True, text=True, timeout=min(20, LONGEST))
         came, why = r.returncode == 0, r.stderr.strip()[:200]
     except subprocess.TimeoutExpired:  # it may have been shown, and too often is worse
@@ -286,7 +286,7 @@ def main(words):
     if new:
         say = text(signs, new)
         try:  # ph itself waits up to 60 seconds for its answer
-            r = subprocess.run(["ph", "tell", "phantom", ("Trial, all made up. " if MADE_UP else "") + "From phactory-metrics: " + say], capture_output=True, text=True, timeout=LONGEST)
+            r = subprocess.run(["ph", "tell", "phantom", ("Trial, all made up. " if MADE_UP else "") + "From phantom-metrics: " + say], capture_output=True, text=True, timeout=LONGEST)
             arrived, answer = r.returncode == 0, (r.stdout or r.stderr).strip()
         except subprocess.TimeoutExpired:  # it may have arrived, and twice is worse
             arrived, answer = True, "no answer from ph tell"
