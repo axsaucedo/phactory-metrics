@@ -525,7 +525,7 @@ def look(moments, live=False):
     except OSError as e:
         why = str(e)
     places = repositories(now) if made is not None else []
-    came = reached(midnight(first), places)
+    came = reached(midnight(first), places) if made is not None else {}
     ls, work, errors, silent = sessions_now() if live else None, None, [], ""
     try:
         work, errors = turns(now, {p["pane"] for p in ls if p["state"] == "working"} if ls else None)
